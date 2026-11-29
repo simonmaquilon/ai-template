@@ -100,7 +100,7 @@
     ".npmrc": "c497c2c9ac1b1b2e90be2113fd0c46b21453ec9c",
     ".playwright/cli.config.json": "d4058294810ab37e07b1a559c522763c96f85fb5",
     ".readme/90-agent-skills.md": "273ebad33e082e8236835b154429d00e8c3c146a",
-    ".readme/91-agent-sandbox.md": "6f670b3068c9336a3cf3141db4f36703539e46ce",
+    ".readme/91-agent-sandbox.md": "bf840cf854c546e660b37228e9db70e3cec1ea4f",
     ".readme/92-agent-hooks.md": "5d00c1cd19f6cf7d31d20c30bfbe3be1bcd57a0a",
     ".readme/93-agent-language-servers.md": "ca6ee5b7325b6164d8ebb77a4c2efb9e912c372f",
     ".readme/95-agent-tool-servers.md": "e520a4e1ceeab7a99076daa305feaa0ff4f7159e",

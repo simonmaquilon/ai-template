@@ -9,7 +9,10 @@
 // fails when a generated block of .docs/stack.md is out of date, the template manifest check, which fails when
 // .agents/template-manifest.json is out of date, the tool versions check, which fails when .agents/tool-versions.json is
 // malformed, and the
-// source-file limit, which receives the arguments given here, such as --base <revision>. Exits with status 1 when any
+// source-file limit, which receives the arguments given here, such as --base <revision>, except --only and its values. The repeatable
+// --only <prefix> narrows the test steps to the .scripts/tests/*.test.mjs files whose name starts with a prefix, runs the
+// selected prompt-plan tests even without uncommitted changes, leaves every other step unchanged, and ends with a
+// PARTIAL line, so a run with it never closes a change. Exits with status 1 when any
 // step fails, and with status 3 when the only problem is a step the environment
 // blocked, such as a sandbox that denies writes under .git or .temp, which never
 // ran and so neither passed nor failed (16-command-execution.md).
@@ -21,17 +24,37 @@ import { fileURLToPath } from 'node:url';
 
 // The checks belong to the repository holding this script, whatever directory it starts in.
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
-const names = readdirSync(join('.scripts', 'tests')).filter((name) => name.endsWith('.test.mjs'));
+const all = readdirSync(join('.scripts', 'tests')).filter((name) => name.endsWith('.test.mjs'));
+const only = [];
+const rest = [];
+const args = process.argv.slice(2);
+for (let i = 0; i < args.length; i++) {
+  if (args[i] !== '--only') rest.push(args[i]);
+  else if (args[i + 1]) only.push(args[++i]);
+  else {
+    console.error('--only needs a test-file name prefix');
+    process.exit(1);
+  }
+}
+// A prefix only filters the folder listing and is never used as a path.
+const unmatched = only.find((prefix) => !all.some((name) => name.startsWith(prefix)));
+if (unmatched !== undefined) {
+  console.error(`--only: no test file starts with "${unmatched}"`);
+  process.exit(1);
+}
+const names = only.length ? all.filter((name) => only.some((prefix) => name.startsWith(prefix))) : all;
 const inTests = (list) => list.map((name) => join('.scripts', 'tests', name));
 const planNames = names.filter((name) => name.startsWith('prompt-plan-'));
-const tests = inTests(names.filter((name) => !planNames.includes(name)));
+const hookNames = names.filter((name) => !planNames.includes(name));
+const tests = inTests(hookNames);
 // The prompt-plan skill tests take most of the run, so a local run skips them unless the skill, those tests, or the
 // helpers they share have uncommitted changes; continuous integration, which sets CI=true, always runs them.
 // git reads the whole tests folder so that a deleted test counts, and the lines are filtered here.
 const planStatus = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', 'status', '--porcelain',
   '--untracked-files=all', '--', '.agents/skills/prompt-plan', '.scripts/tests'], { encoding: 'utf8' });
 const planChanged = /\.agents\/skills\/prompt-plan\/|\.scripts\/tests\/(?:support\.mjs|prompt-plan-[^/\s]*\.mjs)/;
-const planSkip = process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
+const planSkip = only.length ? (planNames.length ? null : 'no prompt-plan test file matches --only')
+  : process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
   ? 'no uncommitted change in .agents/skills/prompt-plan, .scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.mjs; '
     + 'CI=true runs them'
   : null;
@@ -55,7 +78,7 @@ function gitBlocked() {
 const gitBlock = gitBlocked();
 
 const steps = [
-  ['hook tests', ['--test', ...tests], (run) => run.status === 0, null, gitBlock],
+  ['hook tests', ['--test', ...tests], (run) => run.status === 0, only.length && !tests.length ? 'no hook test file matches --only' : null, gitBlock],
   ['prompt-plan skill tests', ['--test', ...inTests(planNames)], (run) => run.status === 0, planSkip, gitBlock],
   ['security-audit skill integrity', [join('.scripts', 'check-security-skill.mjs')], (run) => run.status === 0],
   ['documentation links', [join('.scripts', 'check-doc-links.mjs')], (run) => run.status === 0 && run.stdout.trim() === ''],
@@ -65,7 +88,7 @@ const steps = [
   ['stack document', [join('.scripts', 'update-stack-doc.mjs'), '--check'], (run) => run.status === 0],
   ['tool versions', [join('.scripts', 'tool-versions.mjs'), '--check'], (run) => run.status === 0],
   ['template manifest', [join('.scripts', 'template-manifest.mjs'), '--check'], (run) => run.status === 0],
-  ['source-file limit', [join('.scripts', 'check-file-length.mjs'), ...process.argv.slice(2)], (run) => run.status === 0],
+  ['source-file limit', [join('.scripts', 'check-file-length.mjs'), ...rest], (run) => run.status === 0],
 ];
 
 let failed = false;
@@ -86,5 +109,8 @@ for (const [name, args, passes, skip, block] of steps) {
   const ok = passes(run);
   failed ||= !ok;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
+}
+if (only.length) {
+  console.log(`PARTIAL: selected ${names.length} of ${all.length} test files; run without --only before closing a change`);
 }
 process.exit(failed ? 1 : blocked ? 3 : 0);
