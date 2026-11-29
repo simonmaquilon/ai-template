@@ -6,9 +6,11 @@
 // command in the same shell; PowerShell and cmd treat NUL as the null device, and a Monitor with no command, which
 // watches a WebSocket, runs no shell. With --powershell, which the Codex hook passes on Windows, where its Bash tool may run the command through
 // PowerShell, it stays silent. It deletes nothing, and its own errors never block the command. tool_input.command
-// may arrive as text or as an argument list, and input.cwd sets where aliases and script files are read.
+// may arrive as text or as an argument list, and input.cwd sets where aliases and script files are read. A command that
+// starts in another repository, such as an independent project nested in this one, is left alone unless it may reach
+// this one by changing directory or naming a repository.
 
-import { readHookInput } from './hook-support.mjs';
+import { governed, readHookInput } from './hook-support.mjs';
 import { nulRedirect } from './nul-redirect.mjs';
 
 const input = await readHookInput();
@@ -21,7 +23,7 @@ try {
 } catch {
   process.exit(0);
 }
-if (found) {
+if (found && governed([input?.tool_input?.command ?? []].flat().join(' '), cwd)) {
   console.error(
     `03-code-authoring.md: this command redirects output to ${JSON.stringify(found)}, which a POSIX shell treats as an ordinary file name, `
       + 'so it would create a file called NUL that Windows can hardly delete or version; redirect to /dev/null instead.',

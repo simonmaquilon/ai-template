@@ -133,6 +133,11 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
     return found !== null;
   };
   if (Array.isArray(command)) walk(command, { cwd, visit });
-  else readings.some((powershell) => walk(String(command ?? ''), { powershell, cwd, visit }));
+  else {
+    readings.some((powershell) => {
+      dir = cwd;
+      return walk(String(command ?? ''), { powershell, cwd, visit });
+    });
+  }
   return found;
 }

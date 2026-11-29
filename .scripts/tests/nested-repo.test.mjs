@@ -88,6 +88,16 @@ test('claude: a command from a nested repository that may reach the project is s
   }
 });
 
+test('claude: the NUL hook is silent in a nested repository unless the command may reach the project, and rejects in the project', (t) => {
+  const repo = makeRepo(t);
+  const nested = nestedProject(repo);
+  const hook = hookFor('claude', 'PreToolUse', 'check-nul-redirect.mjs');
+  const judge = (dir, command) => outcome(fire(repo, dir, hook, bash(command)));
+  assert.equal(judge(nested, 'echo x > NUL'), 'silent');
+  assert.match(judge(nested, 'cd .. && echo x > NUL'), /^exit 2: 03-code-authoring\.md: /);
+  assert.match(judge(repo.dir, 'echo x > NUL'), /^exit 2: 03-code-authoring\.md: /);
+});
+
 test('claude: with GIT_DIR set, as git hooks run, the project stays governed', (t) => {
   const repo = makeRepo(t);
   writeFileSync(join(repo.dir, 'big.mjs'), numbered(151));

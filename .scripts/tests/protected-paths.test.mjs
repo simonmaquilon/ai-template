@@ -117,6 +117,11 @@ test('$PWD stands for the folder the command runs in and $CLAUDE_PROJECT_DIR for
   assert.equal(run('rm $CLAUDE_PROJECT_DIR/docs/a.md', repo, [false], join(repo.dir, 'sub')), 'docs');
 });
 
+test('each reading starts in the folder the command starts in, so several readings find what each finds alone', (t) => {
+  const repo = project(t);
+  for (const readings of [[false], [true, false]]) assert.equal(run('cd docs; echo x >| ../.scripts/f', repo, readings), '.scripts', readings.join());
+});
+
 test('git -C names the folder it moves to, also as an absolute path after a cd whose target is not known', (t) => {
   const repo = project(t);
   const docs = join(repo.dir, 'docs').replaceAll('\\', '/');
