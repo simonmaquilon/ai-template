@@ -1,7 +1,6 @@
 // Markdown style rules over the blocks that blocks.mjs reads. A pure function of the text: it never reads files
 // or the environment. It backs the edit hook and manual check of check-markdown.mjs (rule 10-documents.md). Ids and
-// messages follow markdownlint 0.41.1, which the editor extension runs with the rules and options that
-// .markdownlint-cli2.jsonc selects. Each warning carries a `fix` (see fixes.mjs): how to correct it, or that
+// messages follow markdownlint 0.41.1. Each warning carries a `fix` (see fixes.mjs): how to correct it, or that
 // only a person can.
 
 import { readBlocks } from './blocks.mjs';

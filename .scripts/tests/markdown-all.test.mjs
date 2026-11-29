@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { chmodSync, rmSync, symlinkSync } from 'node:fs';
+import { chmodSync, readFileSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { WINDOWS, makeRepo, run, startRepo } from './support.mjs';
+import { ROOT, WINDOWS, makeRepo, run, startRepo } from './support.mjs';
 
 const STAR = 'Unordered list style [Expected: dash; Actual: asterisk]';
 const SPACES = 'Trailing spaces [Expected: 0 or 2; Actual: 3]';
@@ -116,4 +116,24 @@ test('markdown --all: skips a new skill under .agents/skills without markdown-st
   });
   const result = all(repo);
   assert.deepEqual([result.status, result.stdout, result.stderr], [0, '', '']);
+});
+
+// Reads this repository's own .gitattributes, the one the template ships: what the throwaway repositories above set up
+// by hand cannot show that the real file marks the template-authored skills.
+test('markdown --all: in this repository, checks every Markdown file of each template-authored skill', () => {
+  const thirdParty = Object.keys(JSON.parse(readFileSync(join(ROOT, 'skills-lock.json'), 'utf8')).skills);
+  const skills = readdirSync(join(ROOT, '.agents', 'skills'), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && !thirdParty.includes(entry.name)).map((entry) => entry.name).sort();
+  assert.ok(skills.length > 0, 'no template-authored skill under .agents/skills');
+  const script = "import { repositoryMarkdown } from './.scripts/markdown/files.mjs'; console.log(JSON.stringify(repositoryMarkdown()));";
+  const listed = run(process.execPath, ['--input-type=module', '-e', script], { cwd: ROOT });
+  assert.equal(listed.status, 0, listed.stderr);
+  const checked = new Set(JSON.parse(listed.stdout));
+  for (const skill of skills) {
+    const folder = `.agents/skills/${skill}`;
+    const files = readdirSync(join(ROOT, folder), { recursive: true }).filter((name) => /\.md$/i.test(name))
+      .map((name) => `${folder}/${name}`.replaceAll('\\', '/'));
+    assert.ok(files.includes(`${folder}/SKILL.md`), `${skill} has no SKILL.md`);
+    assert.deepEqual(files.filter((file) => !checked.has(file)), [], `${skill}: Markdown files that --all does not check`);
+  }
 });
