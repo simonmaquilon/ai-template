@@ -15,8 +15,18 @@ const MOVED = [
   '- Run a command the client settings exempt from the sandbox alone',
   '- A command the environment blocked never ran:',
 ];
-const BACKGROUND = '- Start a background process, such as a server, a log follower, a watcher, or a wait loop, only with a timeout or a stop the task controls, '
-  + 'bound every wait with a time limit, and stop every one you started before reporting, above all any that cannot end on its own.';
+const BACKGROUND = [
+  '- Start a background process, such as a server, a log follower, or a watcher, only with a timeout or a stop the task controls, '
+    + 'and stop every one you started before reporting, above all any that cannot end on its own.',
+  '- Give every wait, in the foreground or the background, a time limit, and make it end as well when the process it watches exits, '
+    + 'never only when an expected pattern appears in its output.',
+  '- Stop a wait before rerunning or abandoning the run it watches, so that it cannot report on a run that no longer applies.',
+  '- Before a report or a final message, confirm that no process you started is alive, wait loops included, finding those loops by the '
+    + 'session\'s task directory, its output directory, or `.temp/` in their command, and state it in the report; a listing of ports, test '
+    + 'processes, or run locks never shows a wait.',
+  '- An empty process listing a sandbox can blank is no result: there, stop each process you started by the handle that started it, '
+    + 'and report that as the confirmation.',
+];
 
 test('the module is titled, scoped like its routing entry and holds the three moved rules', () => {
   const lines = read(MODULE).split('\n');
@@ -25,8 +35,9 @@ test('the module is titled, scoped like its routing entry and holds the three mo
   for (const rule of MOVED) assert.equal(lines.filter((line) => line.startsWith(rule)).length, 1, rule);
 });
 
-test('the background-process rule lives in the module, whole, and no longer in AGENTS.md', () => {
-  assert.equal(read(MODULE).split('\n').filter((line) => line === BACKGROUND).length, 1);
+test('the background-process and wait rules live in the module, whole, and not in AGENTS.md', () => {
+  const lines = read(MODULE).split('\n');
+  for (const rule of BACKGROUND) assert.equal(lines.filter((line) => line === rule).length, 1, rule);
   assert.equal(read('AGENTS.md').includes('Start a background process'), false);
 });
 

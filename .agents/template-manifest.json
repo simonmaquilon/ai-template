@@ -16,7 +16,7 @@
     ".agents/instructions/13-agent-tooling.md": "801a743ed3b9357b28768bbb7594ef56356eb7d6",
     ".agents/instructions/14-delegation.md": "8fd0a295c9b1a53a699dc01fa8137d078c2daf9c",
     ".agents/instructions/15-contracts-and-automation.md": "a066ef7a9b14e48832229d144db323a710f5bf3f",
-    ".agents/instructions/16-command-execution.md": "41293121e74ea5895abbf806c78275b768dff021",
+    ".agents/instructions/16-command-execution.md": "0802d7dcf182f14106d0902f0e835def10ede82e",
     ".agents/skills/commit/SKILL.md": "6420a9fcd6e5bca424e5ef3fc77217c7f4d9676f",
     ".agents/skills/commit/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/prompt-plan/SKILL.md": "a65adf875ec8719fef92246db63a248faed097b1",
