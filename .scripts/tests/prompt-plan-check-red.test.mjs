@@ -70,3 +70,35 @@ test('prompt-plan record: an earlier passing check cannot mark an edited tree do
   const fresh = after();
   assert.equal(fresh.status, 0, `${fresh.stdout}${fresh.stderr}`);
 });
+
+// Fragment 01's check script, replaced by one that runs the given lines.
+const withLines = (plan, lines, imports = '') => writeFileSync(join(plan, 'check', '01-check.mjs'),
+  `import { condition, pending, runChecks${imports} } from './lib.mjs';\nrunChecks('01', [${lines}]);\n`);
+
+test('prompt-plan record: a run whose lines pass or report pending records with versioned evidence', (t) => {
+  const { after, node, plan } = recorded(t, { change: false });
+  writeFileSync(join(plan, 'build', '01-step.md'), '# 01\n');
+  withLines(plan, "condition('C1', 'ok', true), pending('C2', 'waits on a person')");
+  const run = node('01-check.mjs');
+  assert.equal(run.status, 0, `${run.stdout}${run.stderr}`);
+  assert.match(run.stdout, /PENDING C2/);
+  const done = after();
+  assert.equal(done.status, 0, `${done.stdout}${done.stderr}`);
+  assert.ok(existsSync(join(plan, 'patch', '01.state')));
+});
+
+test('prompt-plan record: a failing or skipped line still refuses with versioned evidence, a pending one beside it or not', (t) => {
+  const { after, node, plan } = recorded(t, { change: false });
+  writeFileSync(join(plan, 'build', '01-step.md'), '# 01\n');
+  withLines(plan, "condition('C1', 'fails', false), pending('C2', 'waits on a person')");
+  assert.equal(node('01-check.mjs').status, 1);
+  assert.equal(after().status, 1);
+  withLines(plan, "slow(condition('C1', 'slow', true)), pending('C2', 'waits on a person')", ', slow');
+  const skipped = node('01-check.mjs', [], { PROMPT_PLAN_SKIP_SLOW: '1' });
+  assert.equal(skipped.status, 0, `${skipped.stdout}${skipped.stderr}`);
+  assert.match(skipped.stdout, /SKIPPED C1/);
+  const refused = after();
+  assert.equal(refused.status, 1, `${refused.stdout}${refused.stderr}`);
+  assert.match(refused.stderr, /stale or incomplete evidence, or did not pass/);
+  assert.equal(existsSync(join(plan, 'patch', '01.state')), false);
+});

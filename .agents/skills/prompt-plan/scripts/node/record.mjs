@@ -4,7 +4,10 @@
 //   node record.mjs <NN> after [--include <path>]... [--leave <path>]... [--leave-tracked <file>]...
 //                                  once its checks pass; where the plan has check/NN-check.mjs it refuses, before
 //                                  writing anything, unless the newest review/NN-check log stamped after NN.before shows
-//                                  a passing run; writes NN.patch and NN.state, sets the status of the fragment's row in
+//                                  a passing run, one with no failing or skipped line, a pending one passing; with no such
+//                                  script a fragment has no gate, unless its build file says check: required and the plan
+//                                  has check/state.mjs, which refuses it before writing anything; writes NN.patch and
+//                                  NN.state, sets the status of the fragment's row in
 //                                  build/00-index.md to done, warning and leaving the index as it is when it cannot, and
 //                                  lists the files that changed between the previous fragment's record and this
 //                                  fragment's before record;
@@ -202,7 +205,7 @@ async function requirePassingCheck() {
         const receipt = readRun(planDir, latest.name);
         const current = captureState(root, planDir);
         if (current && receipt?.stateBefore === current && receipt.stateAfter === current && receipt.exit === 0
-          && receipt.checks.every(({ status }) => status === 'PASS')) return;
+          && receipt.checks.every(({ status }) => status === 'PASS' || status === 'PENDING')) return;
       }
     } else {
       const log = readFileSync(join(reviewDir, latest.name), 'utf8');

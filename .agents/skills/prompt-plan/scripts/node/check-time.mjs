@@ -1,11 +1,12 @@
 // Keeps the times of the plan's executions: node time.mjs NN | work <reason> | wait <reason> | end | table
-// Copied to check/time.mjs; all.mjs never runs it. NN and wait append one line to review/times.log, stamped with the
-// current UTC time to the second: NN when the work on fragment NN starts or resumes, wait when a pause starts, such as
-// a question to the user, a stop, a contention, or the end of an execution. Each line closes the segment the line
-// before it opened, so the segments follow one another with no gap. table prints, writing nothing, the Markdown table
+// Copied to check/time.mjs; all.mjs never runs it. NN, work, wait, and end append one line to review/times.log, stamped
+// with the current UTC time to the second: NN when the work on fragment NN starts or resumes, wait when a pause starts,
+// such as a question to the user, a stop, or a contention, end when an execution ends. Each line closes the segment the
+// line before it opened, so the segments follow one another with no gap, except that end opens none: the time until the
+// next line belongs to no segment and counts nowhere. table prints, writing nothing, the Markdown table
 // of the closed segments in order, a fragment's row named by the first heading of its build file when its line was
-// written, without the number, and a pause's by its reason after the word Pause, with a dash for a number so that it does not read as a task, then the work, the pauses, and the total, which is their sum
-// and the time from the first line to the last. Start and end show local time, with the date when the lines span more
+// written, without the number, and a pause's by its reason after the word Pause, with a dash for a number so that it does not read as a task, then the work, the pauses, and the total, which is their sum.
+// Start and end show local time, with the date when the lines span more
 // than one day. Exit status: 0 on success, 2 on misuse or refusal, which writes nothing.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
