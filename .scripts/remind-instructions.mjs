@@ -23,6 +23,8 @@ if (entries.length === 0) process.exit(0);
 const paths = entries.map(([, name]) => `.agents/instructions/${name}`);
 console.log('Instruction routing (AGENTS.md): apply its core rules on every turn; before acting, load every module '
   + 'below whose condition matches this request; AGENTS.md states when each applies. Delegation (AGENTS.md working '
-  + 'rules): when the client offers subagents, run yourself at most two tool calls on a known target; hand any '
-  + 'search, exploration, longer read, command sequence, or edit to a subagent before a third call, starting at the '
-  + `fast tier, except what the delegation module keeps in the session.\n${paths.join('\n')}`);
+  + 'rules): when the client offers subagents, run yourself only reads of known files, searches scoped to a known '
+  + 'target, single commands with short output, and one edit to a file already read; delegate implementation, '
+  + 'test writing, exploration, long output, and version-control writes to subagents, '
+  + 'starting at the fast tier, except what the delegation module keeps in the session.'
+  + `\n${paths.join('\n')}`);
