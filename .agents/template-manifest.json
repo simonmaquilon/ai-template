@@ -21,7 +21,7 @@
     ".agents/skills/commit/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/prompt-plan/SKILL.md": "f2b650add3a4b816ea12388b3beaacaf75f76ded",
     ".agents/skills/prompt-plan/agents/openai.yaml": "fcf9655e665fb7c0844ea32dcdc360fc180237ec",
-    ".agents/skills/prompt-plan/references/execution.md": "2f2fbb61781466284e8df83a9f8198378df08050",
+    ".agents/skills/prompt-plan/references/execution.md": "64f142be27b0ae3a34d7796cba9bd3d7f6108ef4",
     ".agents/skills/prompt-plan/references/plan-workspace.md": "71f36c7c2a5c1b2041ec717dd89098a6bef7a48e",
     ".agents/skills/prompt-plan/references/warning-triage.md": "fbeea60d670f887ca8cd6f7c34803f625555b109",
     ".agents/skills/prompt-plan/scripts/node/apply.mjs": "de777d6c11bb680354f3d31aad732c028dee58b3",
