@@ -30,9 +30,9 @@ const tests = inTests(names.filter((name) => !planNames.includes(name)));
 // git reads the whole tests folder so that a deleted test counts, and the lines are filtered here.
 const planStatus = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', 'status', '--porcelain',
   '--untracked-files=all', '--', '.agents/skills/prompt-plan', '.scripts/tests'], { encoding: 'utf8' });
-const planChanged = /\.agents\/skills\/prompt-plan\/|\.scripts\/tests\/(?:support\.mjs|prompt-plan-[^/\s]*\.test\.mjs)/;
+const planChanged = /\.agents\/skills\/prompt-plan\/|\.scripts\/tests\/(?:support\.mjs|prompt-plan-[^/\s]*\.mjs)/;
 const planSkip = process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
-  ? 'no uncommitted change in .agents/skills/prompt-plan, .scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.test.mjs; '
+  ? 'no uncommitted change in .agents/skills/prompt-plan, .scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.mjs; '
     + 'CI=true runs them'
   : null;
 
