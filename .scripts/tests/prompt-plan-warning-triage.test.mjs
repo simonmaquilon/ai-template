@@ -34,9 +34,9 @@ test('a warning that only defers a measurement a fragment runs is reported as �
   assert.match(ask, /executing it as the recommended option/);
 });
 
-test('a ⚠️ that blocks leaves the report without the question to execute and with the reason it blocks', () => {
-  const ask = rules(read('SKILL.md')).find((line) => /⚠️ that blocks/.test(line) && /ask nothing/.test(line)) ?? '';
-  assert.match(ask, /say[^.]*why (?:it|each|they) blocks?/i);
+test('a ⚠️ that blocks ends the report with the questions of the blocking lines instead of the question to execute, and with the reason it blocks', () => {
+  const ask = rules(read('SKILL.md')).find((line) => /⚠️ that blocks/.test(line) && /instead of the question to execute/.test(line)) ?? '';
+  assert.match(ask, /says why each of those lines blocks/);
   assert.match(ask, /execute only when the user asks in a later message/);
   assert.ok(carries(read('references/warning-triage.md'), /warning that blocks/, /stays ⚠️/, /says why it blocks/));
 });
