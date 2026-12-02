@@ -2,9 +2,9 @@
 // Runs the template's own checks, locally or in continuous integration, on any
 // supported operating system: the hook tests under .scripts/tests with the
 // runner built into Node, the prompt-plan skill tests among them as a separate step that a local run skips while
-// the skill, those tests, and the helpers they share have no uncommitted change, the adopted security-audit skill
-// integrity, the documentation link, Markdown structure and instruction-file checks, which fail on any report (the
-// Markdown one runs check-markdown.mjs --all, which lints each whole .md file that Git lists and no attribute skips:
+// the skills they read, .scripts/safe-fs.mjs, those tests, and the helpers they share have no uncommitted change,
+// the adopted security-audit skill integrity, the documentation link, Markdown structure and instruction-file checks,
+// which fail on any report (the Markdown one runs check-markdown.mjs --all, which lints each whole .md file that Git lists and no attribute skips:
 // vendored or generated unless `markdown-structure` is set, or `-markdown-structure`), the stack document check, which
 // fails when a generated block of .docs/stack.md is out of date, the template manifest check, which fails when
 // .agents/template-manifest.json is out of date, the tool versions check, which fails when .agents/tool-versions.json is
@@ -47,16 +47,21 @@ const inTests = (list) => list.map((name) => join('.scripts', 'tests', name));
 const planNames = names.filter((name) => name.startsWith('prompt-plan-'));
 const hookNames = names.filter((name) => !planNames.includes(name));
 const tests = inTests(hookNames);
-// The prompt-plan skill tests take most of the run, so a local run skips them unless the skill, those tests, or the
-// helpers they share have uncommitted changes; continuous integration, which sets CI=true, always runs them.
+// The prompt-plan skill tests take most of the run, so a local run skips them unless the prompt-plan skill, the prompt
+// skill that its tests read, .scripts/safe-fs.mjs, which a script of the skill imports, those tests, or the helpers
+// they share have uncommitted changes; a test that reads anything else is named plan-rules-* and runs with the rest.
+// Continuous integration, which sets CI=true, always runs them.
 // git reads the whole tests folder so that a deleted test counts, and the lines are filtered here.
 const planStatus = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', 'status', '--porcelain',
-  '--untracked-files=all', '--', '.agents/skills/prompt-plan', '.scripts/tests'], { encoding: 'utf8' });
-const planChanged = /\.agents\/skills\/prompt-plan\/|\.scripts\/tests\/(?:support\.mjs|prompt-plan-[^/\s]*\.mjs)/;
+  '--untracked-files=all', '--', '.agents/skills/prompt-plan', '.agents/skills/prompt', '.scripts/safe-fs.mjs',
+  '.scripts/tests'], { encoding: 'utf8' });
+const planChanged = new RegExp('\\.agents/skills/prompt(?:-plan)?/'
+  + '|\\.scripts/safe-fs\\.mjs"?(?=\\s|$)'
+  + '|\\.scripts/tests/(?:support\\.mjs|prompt-plan-[^/"\\n]*\\.mjs)"?(?=\\s|$)');
 const planSkip = only.length ? (planNames.length ? null : 'no prompt-plan test file matches --only')
   : process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
-  ? 'no uncommitted change in .agents/skills/prompt-plan, .scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.mjs; '
-    + 'CI=true runs them'
+  ? 'no uncommitted change in .agents/skills/prompt, .agents/skills/prompt-plan, .scripts/safe-fs.mjs, '
+    + '.scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.mjs; CI=true runs them'
   : null;
 
 // The hook tests build throwaway git repositories under .temp; where they cannot write there, as in a read-only

@@ -73,7 +73,7 @@ test('commit is invoked by hand only, in both clients, as prompt and start are, 
 
 test('no document or test cites a BUG identifier that this repository does not register, since a derived project keeps its own', () => {
   const tests = join(ROOT, '.scripts', 'tests');
-  const files = readdirSync(tests).filter((name) => /\.test\.mjs$/.test(name) && !/^(?:bugs-check|prompt-plan-warning-markers)\./.test(name)).map((name) => join(tests, name));
+  const files = readdirSync(tests).filter((name) => /\.test\.mjs$/.test(name) && !/^(?:bugs-check|plan-rules-warning-markers)\./.test(name)).map((name) => join(tests, name));
   const readme = join(ROOT, '.readme');
   files.push(...readdirSync(readme).filter((name) => name.endsWith('.md')).map((name) => join(readme, name)));
   for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), /BUG-\d{4}/, file);
