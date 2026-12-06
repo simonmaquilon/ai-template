@@ -70,7 +70,7 @@ test('11-pending-work.md keeps its scope line as it was and matching the AGENTS.
 });
 
 test('01-meta-guidelines.md replaces the template-maintenance rule with the one that covers the template changes record', () => {
-  has(`${MODULES}01-meta-guidelines.md`, '- Keep template-maintenance findings, and the record of the template\'s own changes, out of the primary-reference skeletons that derived projects inherit; report them, or record them in a template-owned register when one is configured.');
+  has(`${MODULES}01-meta-guidelines.md`, '- Keep template-maintenance findings, the template\'s own pending work, and the record of the template\'s own changes, out of the primary-reference skeletons that derived projects inherit; report them, or record them in a template-owned register when one is configured.');
   assert.deepEqual(startsWith(`${MODULES}01-meta-guidelines.md`, '- Keep template-maintenance findings out of'), []);
 });
 
@@ -80,7 +80,7 @@ test('02-change-workflow.md ends with the two rules that record a verified chang
     '- Before closing a requested change whose criteria are verified, record it in `.docs/changes.md`, unless it delivers only an unidentified part of a `.docs/backlog.md` item, which gets its row when the item is complete, or a bug or vulnerability entry records its whole delivery.',
     '- Give that row the identifier of the `.docs/backlog.md` item or identified part the change completes, and otherwise a new one: an uppercase type prefix and the four-digit number above the highest used in `.docs/changes.md`, in `.docs/backlog.md` and its history, and in the domain registers.',
   ]);
-  assert.ok(all.at(-3).startsWith('- When implementation or verification shows that a criterion'), 'the previous rule stays');
+  assert.ok(all.at(-4).startsWith('- When implementation or verification shows that a criterion'), 'the rule before the open-change rule stays');
   assert.equal(startsWith(`${MODULES}02-change-workflow.md`, '- Read active entries').length, 1, 'the existing rules stay');
   for (const old of ['under the identifier of the `.docs/backlog.md` entry it delivers', 'under the next identifier of the `.docs/backlog.md` scheme']) {
     assert.ok(!all.some((line) => line.includes(old)), `the text of a previous rule version is gone: ${old}`);
