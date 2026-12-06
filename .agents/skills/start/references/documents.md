@@ -53,7 +53,7 @@ Spanish, decision level only: no reproduced identifiers, routes, or versions, an
 
 ## Not touched
 
-- Setup does not fill the coverage.md or bugs.md registers.
+- Setup does not fill the coverage.md, bugs.md, or changes.md registers.
 - Preserve the Activos and Cerrados sections and their columns, stable IDs, and regression test paths.
 - Place each bug row in the section matching its state.
 - Remove the Activos `TODO` row when recording the first bug, even if it belongs in Cerrados.

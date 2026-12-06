@@ -2,29 +2,13 @@
 // Reports violations of the bug register schema (10-documents.md), without copying row contents: a state outside
 // its section, a bug table outside Activos and Cerrados, a duplicate ID, and the TODO row beside real bugs. A file
 // that is missing, outside the repository, or not a regular file, such as a directory or a named pipe, is no register.
-import { closeSync, constants, readFileSync, realpathSync } from 'node:fs';
-import { isAbsolute, relative, sep } from 'node:path';
-import { enterRepositoryRoot } from './hook-support.mjs';
 import { readBlocks } from './markdown/blocks.mjs';
 import { cells, escapeText, splitCode } from './markdown/inline.mjs';
-import { openRegular } from './safe-fs.mjs';
+import { readRegister } from './register-file.mjs';
 
-const root = enterRepositoryRoot();
-if (!root) process.exit(0);
 const path = '.docs/bugs.md';
-let text;
-try {
-  const target = realpathSync(path);
-  const inside = relative(realpathSync(root), target);
-  if (inside === '..' || inside.startsWith(`..${sep}`) || isAbsolute(inside)) process.exit(0);
-  const fd = openRegular(target, constants.O_RDONLY);
-  try { text = readFileSync(fd, 'utf8'); } finally { closeSync(fd); }
-} catch (error) {
-  if (['ENOENT', 'ENOTDIR', 'EISDIR', 'ELOOP'].includes(error.code) || error.message === 'not a regular file') {
-    process.exit(0);
-  }
-  throw error;
-}
+const text = readRegister(path);
+if (text === null) process.exit(0);
 
 const blocks = readBlocks(text);
 const allowed = { Activos: new Set(['nuevo', 'reproducido', 'en_curso', 'bloqueado']),

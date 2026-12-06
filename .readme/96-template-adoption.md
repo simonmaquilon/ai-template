@@ -101,7 +101,7 @@ mkdir -p .temp && date -u +%Y-%m-%dT%H:%M:%SZ > .temp/template-adoption
 Son de la plantilla los archivos que registra `.agents/template-manifest.json`, que `node .scripts/template-manifest.mjs --write` genera en la plantilla mantenida, como fija `12-version-control.md`: todos los versionados salvo los que solo la validan. En resumen:
 
 - `AGENTS.md`, con sus referencias primarias, sus reglas centrales y su tabla de enrutado, y los módulos de instrucciones de `.agents/instructions/`;
-- los esqueletos de `.docs/` (`product.md`, `design.md`, `stack.md`, `plan.md`, `coverage.md`, `bugs.md` y `security.md`) y `README.md`, además del archivo inicial vacío `.docs/backlog.md`, cuyo ciclo de vida gobierna [la instrucción de pendientes](../.agents/instructions/11-pending-work.md);
+- los esqueletos de `.docs/` (`product.md`, `design.md`, `stack.md`, `plan.md`, `coverage.md`, `bugs.md`, `changes.md` y `security.md`) y `README.md`, además del archivo inicial vacío `.docs/backlog.md`, cuyo ciclo de vida gobierna [la instrucción de pendientes](../.agents/instructions/11-pending-work.md);
 - la sección Template Tooling de `.docs/stack.md`, cuyo bloque generado sale de `.agents/tool-versions.json`, que en un derivado es del proyecto;
 - los documentos de `.readme/` con prefijo 90 o superior;
 - la configuración de agentes que declara el repositorio (`.claude/`, `.codex/`, `.mcp.json`, `.npmrc`, `.playwright/`);
@@ -226,6 +226,7 @@ Compara el manifiesto que adoptaste, tus archivos y el manifiesto de la versión
 - El guardia con que el bloqueo de ejecución recupera un archivo caducado cambia de nombre a `<nombre>.<token>.<nivel>.reclaim`, y un guardia `<nombre>.reclaim` de la versión anterior queda ignorado: no hay nada que migrar.
 - 9.1.1: la plantilla ya no trae `.markdownlint-cli2.jsonc`, la configuración de la raíz para la extensión markdownlint del editor: el hook y el check de Markdown usan el motor de `.scripts/markdown/` y no dependen de ese archivo. Aunque es PATCH, pide un paso manual. `--compare` lo lista como `delete` si el proyecto no lo cambió, o como `review` si lo personalizó. Bórralo, o consérvalo como archivo propio si quieres seguir usándolo en tu editor: en ese caso sigue saliendo como `delete` o `review` hasta que tomes el manifiesto nuevo (paso 3), y después deja de salir en `--compare`, deja de estar sellado y `--adoption-end` no lo bloquea. Si estaba en la lista de excepciones, borra esa entrada.
 - 10.0.0: cambia la regla de delegación (`14-delegation.md`): la sesión ejecuta ella misma, sin contar llamadas a herramientas, las lecturas de archivos conocidos, las búsquedas acotadas a un destino conocido, los comandos sueltos de salida corta salvo las escrituras de control de versiones y una sola edición de un archivo ya leído; cada tarea independiente va a su propio subagente, hasta cuatro a la vez, y cuando se delegan, las pruebas nuevas las escribe un subagente, que las ve fallar antes de que otro empiece la implementación. `16-command-execution.md` añade que toda espera, que ya llevaba límite de tiempo, termina también si sale el proceso que vigila, que se para antes de repetir o abandonar la corrida y que antes del informe se comprueba que no queda vivo ningún proceso iniciado. No hay archivos que migrar. Si una instrucción propia repite el umbral de dos llamadas, el encargo único por nivel o la regla anterior de procesos en segundo plano, actualízala; un derivado que registró `AGENTS.md` como excepción fusiona a mano su regla de delegación y la entrada de enrutado de `14`, y si registró el agente del nivel estándar ajusta su `description`, que ahora incluye la escritura de pruebas.
+- 11.0.0: llega el registro de cambios `.docs/changes.md`, como `add` y con solo su fila `TODO`: no lo rellenes con cambios anteriores a la adopción. Desde esta versión, `02-change-workflow.md` pide registrar en él, antes de cerrarlo, cada cambio normal o de riesgo solicitado; `11-pending-work.md` pasa a él, con su mismo identificador, lo que sale de `.docs/backlog.md`, entregado o descartado; y `12-version-control.md` pide que el commit que entrega un cambio cite su identificador, como hace la skill `commit`. Llegan también `.scripts/check-changes.mjs` y `.scripts/register-file.mjs`, que se sellan con el resto de `.scripts/`, y el hook que ejecuta el primero en cada mensaje: un derivado que fusiona a mano `.claude/settings.json` o `.codex/hooks.json` lo añade.
 
 Cierra la adopción en este orden:
 
@@ -256,6 +257,7 @@ Al reanudar el plan, comprueba sus supuestos, declara los checks requeridos y la
   node .scripts/check-doc-links.mjs
   node .scripts/check-instructions.mjs
   node .scripts/check-bugs.mjs
+  node .scripts/check-changes.mjs
   node .scripts/check-markdown.mjs --all
   node .scripts/check-symlinks.mjs
   node .scripts/update-stack-doc.mjs --check

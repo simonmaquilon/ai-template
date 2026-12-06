@@ -6,6 +6,7 @@ Read before an authorized staging, commit, ignore-rule change, pull request, ver
 - When a change introduces a path that must stay untracked, cover it with ignore rules instead of selective staging.
 - Split unrelated changes into separate commits that can each be reverted on its own.
 - Follow the repository's message convention from its history, in English, stating what changed and why, with no attribution, co-author, or tool trailers.
+- Name in the message of each commit that delivers a change, or part of one, the identifier that `.docs/changes.md` or its `.docs/backlog.md` entry gives it.
 - Commit on the branch the user named, or the checked-out branch when none is named, without switching or creating one.
 - Before committing, verify the staged content matches the reported change; afterwards report the resulting commit or branch state.
 - In the maintained template, `.agents/template-version` holds the released baseline as `MAJOR.MINOR.PATCH`, raised once per release, never per commit: MAJOR when a derived project must migrate something, such as moved, renamed, or removed files, skeletons with another structure, or rules that change the required workflow; MINOR when it adds something compatible; PATCH for fixes.

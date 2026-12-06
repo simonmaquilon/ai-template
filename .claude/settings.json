@@ -472,6 +472,14 @@
             "type": "command",
             "command": "node",
             "args": [
+              "${CLAUDE_PROJECT_DIR}/.scripts/check-changes.mjs"
+            ],
+            "statusMessage": "Checking change register"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
               "${CLAUDE_PROJECT_DIR}/.scripts/check-template-seal.mjs"
             ],
             "statusMessage": "Checking sealed template files"

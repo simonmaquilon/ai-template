@@ -9,6 +9,7 @@ const CHECKS = [
   ['check-doc-links', ['check-doc-links.mjs']],
   ['check-instructions', ['check-instructions.mjs']],
   ['check-bugs', ['check-bugs.mjs']],
+  ['check-changes', ['check-changes.mjs']],
   ['check-markdown --all', ['check-markdown.mjs', '--all']],
   ['check-symlinks', ['check-symlinks.mjs']],
   ['update-stack-doc --check', ['update-stack-doc.mjs', '--check']],

@@ -8,6 +8,7 @@
 - [Plan](.docs/plan.md)
 - [Coverage](.docs/coverage.md)
 - [Bugs](.docs/bugs.md)
+- [Changes](.docs/changes.md)
 - [Security](.docs/security.md)
 - [Backlog](.docs/backlog.md)
 

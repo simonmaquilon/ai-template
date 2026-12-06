@@ -63,6 +63,7 @@ No incluyas secretos ni valores reales de producción en este repositorio.
 - [Plan](.docs/plan.md): decisiones técnicas, estado y fases entregadas.
 - [Cobertura](.docs/coverage.md): cobertura verificada por requisito.
 - [Bugs](.docs/bugs.md): bugs activos y cerrados.
+- [Cambios](.docs/changes.md): cambios solicitados, entregados y descartados.
 - [Seguridad](.docs/security.md): estado de seguridad, vulnerabilidades y riesgos aceptados.
 - [Pendientes](.docs/backlog.md): trabajo pendiente registrado.
 - La operación de los agentes y de la plantilla está en los documentos de `.readme/` con prefijo `90` o superior; añade aquí los enlaces a los documentos propios del proyecto.
