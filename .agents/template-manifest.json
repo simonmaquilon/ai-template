@@ -1,5 +1,5 @@
 {
-  "version": "11.0.0",
+  "version": "11.0.1",
   "files": {
     ".agents/instructions/01-meta-guidelines.md": "c7cd87af50e183ec2958672951a19e363426544f",
     ".agents/instructions/02-change-workflow.md": "60c7e779f94daf1ee70a4fd86580787970b03f97",
@@ -74,10 +74,10 @@
     ".agents/skills/start/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/start/references/documents.md": "3c4c077330a9d84307b2058abb2f46a4042364e2",
     ".agents/skills/start/references/tooling.md": "cf5361e6c2631aa7563d617f9b1abb7e79633aac",
-    ".agents/template-version": "275283a18f9b2ced98be09d2954716e1fc001dc3",
+    ".agents/template-version": "071973805f533cf9fde064908d0c37d4bcce20c0",
     ".agents/tool-versions.json": "79dc80d9e0578b1f1fec5fc4b38803a8f941a51b",
     ".claude/agents/copilot-haiku.md": "d16b1ef527fea01e4a2846bb14ceadda66801c47",
-    ".claude/agents/copilot-opus.md": "ff5820dd44b271f4bb409e4b49e5e58c99aef638",
+    ".claude/agents/copilot-opus.md": "c85b2f2f55f08a50f9562c97d72cd79a70b8e588",
     ".claude/agents/copilot-sonnet.md": "da1f05f3eeca073723cc06fdc2a3d48972795076",
     ".claude/settings.json": "040bc458d0568987a6eccf165e677753694e2538",
     ".claude/skills": "2b7a412b8fa0fb7e985b0793321bd4e698f2b6cd",
@@ -106,7 +106,7 @@
     ".readme/93-agent-language-servers.md": "ca6ee5b7325b6164d8ebb77a4c2efb9e912c372f",
     ".readme/95-agent-tool-servers.md": "e520a4e1ceeab7a99076daa305feaa0ff4f7159e",
     ".readme/96-template-adoption.md": "d7eb8a6243e26de0fd00df90bbb60c2a892bbe29",
-    ".readme/97-agent-subagents.md": "94bd180bb23d5a625af8fbf3c974ecbd61d5d712",
+    ".readme/97-agent-subagents.md": "1b68b598368137b30e5412ae4f35763f2c9ca04b",
     ".readme/98-agent-test-automation.md": "9bb6c47272f80543da0d1fe973e13a247dfb89a9",
     ".scripts/browser-args.mjs": "83f1c5a6faeca088cf920a4cb8d2ad1f511bc665",
     ".scripts/browser-capture-args.mjs": "ac8980b3ea9b425739646887d4f333bf77b18692",
