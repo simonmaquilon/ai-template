@@ -31,6 +31,12 @@ async function hold(t, repo, config, lock) {
   return { stop, ended, exited: () => exit };
 }
 
+// Ends the held run and waits for it: Windows cannot remove the repository folder while the command still runs in it.
+async function end(held) {
+  writeFileSync(held.stop, 'x');
+  assert.equal(await Promise.race([held.ended, sleep(15000, 'timeout')]), 0, 'the held run ends with the code of its command');
+}
+
 for (const [label, config, lock] of [['the default lock observe', {}, 'observe'], ['the lock the configuration names', { lock: 'observe-custom' }, 'observe-custom']]) {
   test(`${label} is busy while a run holds it, a second start exits with 75, and it is free after the run`, async (t) => {
     const repo = observeRepo(t);
@@ -59,6 +65,7 @@ test('a start refused because the lock is busy leaves the log of the run that ho
   const second = repo.observe();
   assert.equal(second.status, 75, second.stderr);
   assert.equal(readFileSync(log, 'utf8'), 'line of the running command\n', 'the refused start did not truncate the log');
+  await end(held);
 });
 
 test('a symbolic link at .temp or at .temp/run-locks makes start exit with 64 before it runs anything, and creates nothing in the target', (t) => {
@@ -84,4 +91,5 @@ test('a run holding one lock does not stop a start under another lock name', asy
   writeFileSync(join(repo.dir, CONFIG), JSON.stringify({ lock: 'observe-two', command: node("console.log('other')") }));
   const other = repo.observe();
   assert.equal(other.status, 0, other.stderr);
+  await end(held);
 });
