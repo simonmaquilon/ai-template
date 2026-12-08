@@ -28,9 +28,9 @@ test('capture without declared values takes one screenshot per URL, emulates not
   assert.ok(saved.notes.some((note) => /emulated with the prefers-color-scheme/.test(note)));
   assert.match(result.stdout, /u1-current-default\.png http:\/\/localhost:4173\/a {2}current-size no-emulation {2}overflow=0 clipped=0 small-targets=- console-errors=0/);
   assert.match(result.stdout, /omitted: min-target: not declared/);
-  // Everything it wrote is in the output folder of the run (the log is the stand-in CLI's own).
+  // Everything it wrote is in the output folder of the run, and the observation mark beside it (the log is the stand-in CLI's own).
   const added = tree(capture.dir).filter((path) => !before.includes(path) && path !== 'cli.log').sort();
-  assert.deepEqual(added, [`${OUT}/plain/report.json`, `${OUT}/plain/u1-current-default.png`, `${OUT}/plain/u2-current-default.png`]);
+  assert.deepEqual(added, [`${OUT}/.observed`, `${OUT}/plain/report.json`, `${OUT}/plain/u1-current-default.png`, `${OUT}/plain/u2-current-default.png`]);
 });
 
 test('capture takes its values from the project file, and the arguments win over them', (t) => {

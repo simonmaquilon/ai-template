@@ -9,7 +9,7 @@ Adapt the agent tooling once stack.md's Selected Stack is settled, or, with exis
 - Add one only after checking publisher, provenance, license, and maintenance (`06`), with the install command that catalog documents, after confirming its options with the pinned version's `--help`, as `node .scripts/run-pinned.mjs <package> --help` (`03`); then review the `allowed-tools` and hooks it brings and record accepted grants in the permissions table of `.readme/90-agent-skills.md`.
 - Keep one the stack does not use by writing in its stack.md skills Notes cell: `Kept by user decision on <YYYY-MM-DD>; the stack does not use it.`
 - Afterwards confirm that only that skill's folder and its `skills-lock.json` entry changed, and that `.claude/skills` is still a symlink. Never edit the lockfile by hand (`03`).
-- The launcher of the browser capability is exempt from the sandbox through `node .scripts/browser.mjs *` in `sandbox.excludedCommands` of the sealed `.claude/settings.json`, which serves nothing else and stays there whether or not the project adopts agent-operated browser verification, because a local file cannot remove entries of the shared one; this step neither removes nor adds it (`.readme/90-agent-skills.md`).
+- The launcher of the browser capability is exempt from the sandbox through `node .scripts/browser.mjs *` in `sandbox.excludedCommands` of the sealed `.claude/settings.json`, which serves nothing else and stays there whether or not the project adopts agent-operated browser verification, because a local file cannot remove entries of the shared one; this step neither removes nor adds it (`.readme/90-agent-skills.md`). The launcher that starts the application under observation is exempt the same way through `node .scripts/observe.mjs *`, with the `permissions.allow` entry `node .scripts/observe.mjs start` and its PowerShell twin, which stay for the same reason.
 
 ## End-to-end runner
 
@@ -21,7 +21,7 @@ Adapt the agent tooling once stack.md's Selected Stack is settled, or, with exis
 
 ## Tool versions
 
-`.agents/tool-versions.json` records the version and integrity hash of the tools the template runs; the scripts read it, and nothing changes it but `node .scripts/tool-versions.mjs --refresh`.
+`.agents/tool-versions.json` records the version and integrity hash of the tools the template runs; the scripts read it, and nothing changes it but `node .scripts/tool-versions.mjs --refresh` or `--add`.
 
 - Offer the refresh in this step's approval message: it re-resolves each recorded package from the npm registry by the rule of `.scripts/tool-versions-select.mjs` (stable `latest` old enough, or the newest stable version before it that is), keeps each hold with its reason, accepts a version only with a provenance attestation naming the recorded repository, or without one when the entry records a `provenanceException`, installs nothing, and prints each previous and new version. State that it runs outside the client sandbox, with that approval, because the project protects the file; run it only after an explicit yes, and keep the versions as shipped on any other answer.
 - Confirm that `.agents/tool-versions.json` is in `sandbox.filesystem.denyWrite`, which launchers outside the sandbox trust; the sealed `.claude/settings.json` lists it, and when the union with `.claude/settings.local.json` still lacks it, include adding it to `.claude/settings.local.json` in the same message.

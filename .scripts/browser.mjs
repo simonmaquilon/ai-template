@@ -10,7 +10,8 @@
 // refuses an install whose integrity hash is not the one that file (protected like
 // .scripts) records, and runs Playwright from a per-user cache outside the repository
 // and the temporary directory, where confined commands cannot write, installing it
-// there with npm from that folder so no project npm configuration applies.
+// there with npm from that folder so no project npm configuration applies. A capture, and each command of OBSERVING that
+// ends with success, leaves the observation mark of browser-observed.mjs, which check-observation.mjs reads.
 
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
@@ -19,6 +20,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkArgs } from './browser-args.mjs';
 import { isCapture, planCapture, runCapture, safe } from './browser-capture.mjs';
+import { OBSERVING, recordObservation } from './browser-observed.mjs';
 import { expectedPackages } from './browser-lock.mjs';
 import { install as installIn, unwritableCache } from './cache-install.mjs';
 import { TOOL_VERSIONS, entryProblems, readToolVersions } from './tool-versions-file.mjs';
@@ -96,9 +98,10 @@ function sameCommand(dir, args, command) {
 const args = process.argv.slice(2);
 const capturing = isCapture(args);
 let plan;
+let command;
 try {
   if (capturing) plan = planCapture(args, ROOT);
-  else checkArgs(args, ROOT);
+  else command = checkArgs(args, ROOT);
 } catch (error) {
   fail(capturing ? safe(error.message) : error.message, !capturing);
 }
@@ -117,8 +120,10 @@ if (plan) {
   } catch (error) {
     fail(safe(error.message), false);
   }
+  recordObservation(ROOT);
   process.exit(0);
 }
 const run = launch(args, { stdio: 'inherit' });
 if (run.error) fail(run.error.message, false);
+if (run.status === 0 && OBSERVING.has(command)) recordObservation(ROOT);
 process.exit(run.status ?? 1);

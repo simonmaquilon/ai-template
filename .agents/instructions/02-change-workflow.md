@@ -9,6 +9,7 @@ Read before planning or editing a normal or risk change, and whenever its criter
 - Sweep every usage of a changed name, symbol, key, schema, or contract, including consumers, tests, fixtures, generated files, translations, styles, and documentation, starting from index or language-server references and completing them with scoped literal searches.
 - Before the first edit, write the specification in the conversation: the objective, the acceptance criteria, the exclusions a reader could expect included, and the contracts and data affected, stating none when none are.
 - State each criterion as an observable outcome of a given input or state, never as an implementation step or an unverifiable quality, and name the check that proves it: an automated test, a command, or a runtime observation with its route, state, and viewport.
+- When the change touches a web surface and `.docs/plan.md` records the adoption of the agent-operated browser capability, include a criterion whose check is a runtime observation of that surface in the running application, with its route, state, and viewport.
 - Derive criteria from the request and, where the change touches them, from `.docs/product.md`, the observable criteria of `.docs/design.md`, and the `.docs/backlog.md` entry being delivered; a criterion that contradicts them is an open decision.
 - Name the `.docs/coverage.md` requirement or journey each criterion covers when the register records one.
 - Read active entries in `.docs/bugs.md` first, and consult closed entries only for a known ID or a relevant regression.

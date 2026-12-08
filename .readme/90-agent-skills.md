@@ -130,6 +130,32 @@ La exención del lanzador, la entrada `node .scripts/browser.mjs *` de `sandbox.
 
 Sus snapshots y trazas van a `.temp/playwright-cli/`: lo fija `outputDir` en `.playwright/cli.config.json`, que la herramienta carga desde la raíz, donde la ejecuta el lanzador. Como todo artefacto de tarea bajo `.temp/` fuera de `.temp/plans/`, se borran al cerrar la tarea, según `AGENTS.md`.
 
+## Arranque de la aplicación que se observa
+
+`node .scripts/observe.mjs start` es la única forma de arrancar la aplicación que una observación necesita, como pide `07-interface.md`, y solo existe si el proyecto declara su comando. Lee `observe.config.json` de `.playwright/`, un archivo que la plantilla no trae y que declara el proyecto, y ejecuta su `command` desde la raíz del repositorio, sin shell, bajo el bloqueo de `.scripts/run-lock.mjs`. Vuelca la salida del comando en `.temp/observe/server.log` e imprime en stdout la ruta de ese registro. Sale con el código del comando, mata todo su árbol de procesos al vencer `timeoutSeconds` (sale con 124) y libera el bloqueo al terminar. Un uso o un archivo inválido, o un enlace simbólico en `.temp` o `.temp/run-locks`, sale con 64 sin ejecutar nada, y un bloqueo ocupado con 75; todo error empieza por `observe:` en stderr. El agente lo lanza solo, en segundo plano, lee el registro hasta que la aplicación responde, la observa con el lanzador del navegador y detiene el proceso antes de cerrar la tarea. Funciona igual en Windows, macOS y Linux, y no necesita un repositorio git.
+
+```json
+{
+  "command": ["pnpm", "dev", "--port", "5173"],
+  "lock": "observe",
+  "timeoutSeconds": 3600,
+  "surfaces": ["src/**/*.tsx", "src/**/*.css", "public/*.html"]
+}
+```
+
+| Clave | Valor | Por omisión |
+| --- | --- | --- |
+| `command` | Lista no vacía de cadenas no vacías: el ejecutable y sus argumentos. Obligatoria para `start` | Ninguno |
+| `lock` | Nombre del bloqueo, de `[a-z0-9-]+` | `observe` |
+| `timeoutSeconds` | Entero de 1 a 86400 | `3600` |
+| `surfaces` | Lista de globs no vacíos de las rutas que son superficie web; uno que empieza por `./` o `/` se acepta pero nunca coincide con una ruta. Solo la lee el hook de cierre | Ninguna |
+
+Cualquier otra clave, un tipo distinto o un valor fuera de rango invalida el archivo. Como `command` corre sin confinar, el archivo está en `filesystem.denyWrite`, como explica [Sandbox de agentes](91-agent-sandbox.md#arranque-de-la-aplicación-que-se-observa).
+
+`capture`, y cada una de estas órdenes del lanzador del navegador cuando termina con éxito, escriben la fecha en `.temp/playwright-cli/.observed`, la marca de observación (`.scripts/browser-observed.mjs`): `goto`, `reload`, `snapshot`, `screenshot`, `find`, `eval` y `pdf`. Las demás, como `close` o `click`, una orden que falla y una que el lanzador rechaza no la crean ni la renuevan, de modo que un `close` posterior a una edición no oculta que la superficie no se observó. El hook de cierre `.scripts/check-observation.mjs` compara su fecha de modificación con la de los archivos que casan con `surfaces` y que cambiaron en el turno, y si falta o es anterior avisa en el cierre, sin bloquear, nombrando hasta cinco y citando `07-interface.md`. El aviso lo ve la persona, no el agente: el cliente muestra el `systemMessage` de un hook `Stop` al usuario y no lo entrega al modelo. Los globs se evalúan sobre rutas relativas a la raíz con `/`, así que no empiezan por `./` ni por `/`: `*` casa dentro de un segmento y `**` con cualquier número de segmentos. [Hooks de agentes](92-agent-hooks.md) describe el hook y su registro.
+
+Si `observe.mjs` muere por una señal que no puede atender, como `SIGKILL`, el servidor que lanzó sigue vivo y sin límite de tiempo: ni el límite `timeoutSeconds` ni la liberación del bloqueo llegan a ejecutarse (el bloqueo caduca por sí solo) y el proceso se detiene a mano.
+
 ## Captura y medición del navegador
 
 `capture` es un subcomando del lanzador: en lugar de escribir cada agente su propio script de capturas, el mismo comando toma las capturas y mide la página de una sesión que el agente ya abrió. Corre con la exención del lanzador, la misma entrada `node .scripts/browser.mjs *`, sin script exento ni ajuste nuevos, y la lógica vive en `.scripts/browser-capture*.mjs`, que `filesystem.denyWrite` protege como el resto de `.scripts/`.
@@ -171,7 +197,7 @@ Cada medición es independiente: si una falla, el informe lo dice y las demás s
 
 ### Salida
 
-Escribe solo en `.temp/playwright-cli/<etiqueta>/`, carpeta de salida que protege `filesystem.denyWrite`, nunca en una ruta que elija la entrada: una captura PNG por combinación (`u<n>-<ancho>x<alto>-<modo>.png`, con `current` y `default` si no se declaró tamaño o modo) y `report.json`. Una corrida con la misma etiqueta borra primero las capturas y el informe de la anterior, de modo que una corrida que falla no deja evidencia vieja. El informe recoge los valores usados y quién los declaró, los hallazgos de cada combinación, lo omitido por no estar declarado y las notas sobre qué estados son simulados: el tamaño es la ventana redimensionada, sin proporción de píxeles ni táctil, y el modo de color es la emulación de `prefers-color-scheme`, no el interruptor real de la aplicación. En `stdout` imprime, por combinación, la ruta de la captura, la URL y el recuento de cada medición (`-` si no se midió, `error` si falló), y las partes omitidas.
+Escribe solo en `.temp/playwright-cli/<etiqueta>/`, carpeta de salida que protege `filesystem.denyWrite`, y la marca de observación `.temp/playwright-cli/.observed`, nunca en una ruta que elija la entrada: una captura PNG por combinación (`u<n>-<ancho>x<alto>-<modo>.png`, con `current` y `default` si no se declaró tamaño o modo) y `report.json`. Una corrida con la misma etiqueta borra primero las capturas y el informe de la anterior, de modo que una corrida que falla no deja evidencia vieja. El informe recoge los valores usados y quién los declaró, los hallazgos de cada combinación, lo omitido por no estar declarado y las notas sobre qué estados son simulados: el tamaño es la ventana redimensionada, sin proporción de píxeles ni táctil, y el modo de color es la emulación de `prefers-color-scheme`, no el interruptor real de la aplicación. En `stdout` imprime, por combinación, la ruta de la captura, la URL y el recuento de cada medición (`-` si no se midió, `error` si falló), y las partes omitidas.
 
 Termina con código 0 cuando la corrida acaba, tenga o no hallazgos: medir no es aprobar. Termina con código distinto de 0 solo por una entrada inválida, que no ejecuta nada, o por un fallo de ejecución, como una sesión que no está abierta o una navegación o una captura que falla; entonces no escribe `report.json`.
 

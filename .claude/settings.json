@@ -15,6 +15,7 @@
     "excludedCommands": [
       "node .scripts/run-checks.mjs *",
       "node .scripts/browser.mjs *",
+      "node .scripts/observe.mjs *",
       "node .scripts/release.mjs *",
       "gh repo view*",
       "gh repo list*",
@@ -38,13 +39,14 @@
       "allowLocalBinding": true
     },
     "filesystem": {
-      "denyWrite": [".scripts", ".codex", ".agents/skills", ".agents/tool-versions.json", ".temp/playwright-cli"]
+      "denyWrite": [".scripts", ".codex", ".agents/skills", ".agents/tool-versions.json", ".temp/playwright-cli", ".playwright/observe.config.json"]
     }
   },
   "permissions": {
     "allow": [
       "Bash(node .scripts/run-checks.mjs)",
       "Bash(node .scripts/run-checks.mjs *)",
+      "Bash(node .scripts/observe.mjs start)",
       "Bash(gh repo view*)",
       "Bash(gh repo list*)",
       "Bash(gh pr view*)",
@@ -63,6 +65,7 @@
       "Bash(gh release verify*)",
       "PowerShell(node .scripts/run-checks.mjs)",
       "PowerShell(node .scripts/run-checks.mjs *)",
+      "PowerShell(node .scripts/observe.mjs start)",
       "PowerShell(gh repo view*)",
       "PowerShell(gh repo list*)",
       "PowerShell(gh pr view*)",
@@ -103,6 +106,7 @@
       "PowerShell(chown -R *)"
     ],
     "ask": [
+      "Edit(/.playwright/observe.config.json)",
       "Bash(git*push*--force*)",
       "Bash(git*push* -f*)",
       "Bash(git*push*--de*)",
@@ -616,6 +620,14 @@
               "${CLAUDE_PROJECT_DIR}/.scripts/check-plan-stop.mjs"
             ],
             "statusMessage": "Checking the plan execution before finishing"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.scripts/check-observation.mjs"
+            ],
+            "statusMessage": "Checking the browser observation of changed web surfaces"
           }
         ]
       }
