@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { ROOT } from './support.mjs';
 
-// A delegated task must not delegate again (14-delegation.md); the client enforces it only when the agent
+// A delegated task must not delegate again (13-agent-tooling.md, the limits of a delegated task); the client enforces it only when the agent
 // definition removes the tool that launches subagents.
 const DIR = join(ROOT, '.claude', 'agents');
 const agents = readdirSync(DIR).filter((name) => name.endsWith('.md'));
