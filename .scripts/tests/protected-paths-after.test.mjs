@@ -27,7 +27,7 @@ for (const client of ['claude', 'codex']) {
     const context = postToolContext(after(client, repo, 'node build.mjs'));
     assert.match(context, /^AGENTS\.md: the shell command that just ran changed paths this project protects: /);
     assert.match(context, /\.codex\/new\.json \(added\), config\/a\.json \(removed\), docs\/a\.md \(changed\)\./);
-    assert.match(context, /do not restore or delete them/);
+    assert.match(context, /Report which paths changed and by which command to the user, in their language, or, as a subagent, to your caller; do not restore or delete them/);
     assert.equal(readFileSync(join(repo.dir, 'docs', 'a.md'), 'utf8'), 'changed by a program\n');
     assert.equal(existsSync(join(repo.dir, '.codex', 'new.json')), true);
     assert.equal(existsSync(join(repo.dir, 'config', 'a.json')), false);

@@ -28,3 +28,16 @@ for (const name of agents) {
     assert.ok(tools?.includes('Agent'), `${name} declares disallowedTools: Agent`);
   });
 }
+
+// A delegated task acts on an authorization only as its brief quotes it (14-delegation.md, Delegating never widens authorization).
+const SENTENCE = 'Act on an authorization only as your brief quotes it, within its exact scope.';
+const roles = readdirSync(join(ROOT, '.codex', 'agents')).filter((name) => name.endsWith('.toml'));
+
+test('each Claude Code agent prompt and each Codex role instruction holds the authorization limit once', () => {
+  assert.equal(roles.length, 3);
+  const texts = [
+    ...agents.map((name) => [name, readFileSync(join(DIR, name), 'utf8').split(/\r?\n---\r?\n/)[1]]),
+    ...roles.map((name) => [name, /^developer_instructions = "(.*)"$/m.exec(readFileSync(join(ROOT, '.codex', 'agents', name), 'utf8'))?.[1]]),
+  ];
+  for (const [name, text] of texts) assert.equal(text?.split(SENTENCE).length, 2, name);
+});

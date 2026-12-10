@@ -29,7 +29,7 @@ for (const client of ['claude', 'codex']) {
     assert.match(paths.stdout, /^Instruction routing \(AGENTS\.md\): apply its core rules on every turn; before acting, /);
     assert.match(
       paths.stdout,
-      /^[^\n]* run yourself only reads of known files, searches scoped to a known target, single commands with short output, and one edit to a file already read; delegate [^\n]* to subagents, starting at the fast tier/,
+      /^[^\n]* the session only converses, plans, writes specifications and briefs, reads subagent reports, handles approvals and questions to the user, and reports; delegate every read, search, command, edit, test, and check, including checking what subagents return, starting at the fast tier/,
     );
     assert.match(paths.stdout, /^\.agents\/instructions\/05-layout\.md$/m);
     assert.match(paths.stdout, /^\.agents\/instructions\/06-commands\.md$/m);

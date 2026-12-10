@@ -1,24 +1,21 @@
 #!/usr/bin/env node
-// Enforces the source-file size limit of 03-code-authoring.md on the files that
-// source-files.mjs counts as source. With --hook it reads the agent client's
-// hook input: after an edit it checks the files that edit touched, and when a
-// turn stops it checks the files changed against HEAD, untracked ones included,
-// that changed after the session's turn marker; with --turn-start it only
-// writes that marker under .temp/. Run by hand it checks every file changed
-// against HEAD, or against the revision --base names, which continuous
-// integration passes because its fresh checkout has no local changes; when git
-// cannot resolve that revision, as with a previous head a force push left out
-// of the checkout, it warns and uses the parent of HEAD, or the empty tree when
-// HEAD has none. A file may hold at most LIMIT lines, and one already over the
-// limit at that revision may change but must not grow. Violations go to stderr
-// with exit status 2, which both clients feed back to the model; a directory
-// outside git or in another repository passes silently. A stop that any Stop
-// hook already continued is checked too, since what the agent creates during
-// such continuations counts: stop-brake.mjs bounds the blocks per session and
-// turn, none twice for the same set of violations and at most three; without
-// a session id or a turn marker it keeps no count, and a stop that was
-// continued passes. The reason a stop block gives ends
-// with a token, which keeps a continuation prompt from redoing the turn marker.
+// Enforces the source-file size limit of 03-code-authoring.md on the files that source-files.mjs counts
+// as source. With --hook it reads the agent client's hook input: after an edit it checks the files that
+// edit touched, and when a turn stops it checks the files changed against HEAD, untracked ones included,
+// that changed after the session's turn marker; with --turn-start it only writes that marker under
+// .temp/. Run by hand it checks every file changed against HEAD, or against the revision --base names,
+// which continuous integration passes because its fresh checkout has no local changes; when git cannot
+// resolve that revision, as with a previous head a force push left out of the checkout, it warns and
+// uses the parent of HEAD, or the empty tree when HEAD has none. A file may hold at most LIMIT lines,
+// and one already over the limit at that revision may change but must not grow. Violations go to
+// stderr with exit status 2, which both clients feed back to the model; a directory outside git or in
+// another repository passes silently. A stop that any Stop hook already continued is checked too, since
+// what the agent creates during such continuations counts: stop-brake.mjs bounds the blocks per session
+// and turn, none twice for the same set of violations and at most three; without a session id or a turn
+// marker it keeps no count, and a stop that was continued passes. The reason a stop block gives ends with
+// a token, which keeps a continuation prompt from redoing the turn marker. A SubagentStop checks the
+// same files, sends the subagent back once, outside that brake, with a reason that tells it to split its
+// own files and return the rest; the event name or an agent_id marks a subagent.
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -89,6 +86,7 @@ function realPath(full) {
 const input = process.argv.includes('--hook') ? await readHookInput() : {};
 const baseFlag = process.argv.indexOf('--base');
 let revision = baseFlag === -1 ? 'HEAD' : (process.argv[baseFlag + 1] ?? '');
+const subagent = !input.tool_input && (input.hook_event_name === 'SubagentStop' || typeof input.agent_id === 'string');
 const session = String(input.session_id ?? '').replace(/[^\w-]/g, '_');
 if (input.stop_hook_active === true && !session) process.exit(0);
 const origin = typeof input.cwd === 'string' ? resolve(input.cwd) : process.cwd();
@@ -137,12 +135,13 @@ for (const [path, previous] of candidates) {
 }
 
 // An edit is always reported; a stop is, unless its brake says this turn has heard enough, or cannot keep its count
-// and the client says a Stop hook already continued it.
-if (violations.length > 0 && (input.tool_input || !session || mayBlock(root, MARKERS, session, violations, input.stop_hook_active !== true))) {
+// and the client says a Stop hook already continued it; a subagent is sent back once, outside the session's brake.
+const sendBack = () => (subagent ? input.stop_hook_active !== true : !session || mayBlock(root, MARKERS, session, violations, input.stop_hook_active !== true));
+if (violations.length > 0 && (input.tool_input || sendBack())) {
   console.error(
     `Source files over ${LIMIT} lines (03-code-authoring.md): ${[...new Set(violations)].join('; ')}. ` +
-      'Split each along responsibility boundaries now; a file already over the limit may change but must not grow. ' +
-      `Fix the files this task changed and report any other as user-owned.${input.tool_input ? '' : ` ${FILE_LENGTH_TOKEN}`}`,
+      `Split each ${subagent ? 'file you changed ' : ''}along responsibility boundaries now; a file already over the limit may change but must not grow` +
+      (subagent ? '; return any other file to your caller as not yours.' : `. Fix the files this task changed and report any other as user-owned.${input.tool_input ? '' : ` ${FILE_LENGTH_TOKEN}`}`),
   );
   process.exit(2);
 }

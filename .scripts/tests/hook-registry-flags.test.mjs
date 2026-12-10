@@ -26,6 +26,7 @@ const FLAGS = new Map([
   row('PostToolUseFailure', 'check-protected-paths.mjs', 'Bash', { own: ['--after'] }),
   row('Stop', 'check-file-length.mjs', '', { own: ['--hook'] }),
   row('SubagentStart', 'check-plan-stop.mjs', '', { own: ['--agent-start'] }),
+  row('SubagentStop', 'check-file-length.mjs', '', { own: ['--hook'] }),
 ]);
 
 // What differs from the table, one line each.

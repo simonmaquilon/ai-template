@@ -15,7 +15,7 @@ How to tell a ⚠️ warning that stops the work from one that does not. [SKILL.
 - Blocking: continuing would produce incorrect or unauthorized work or lose data, a criterion could not close, or a decision only the user can take is missing, other than the acceptance of residual risks that the closing report's ⏳ line asks for.
 - Not blocking: the measurement is only deferred and a fragment of the plan runs it when it executes, and the classification names the fragment and its check line; the risk existed before the change and the change does not touch it; the line is an observation outside the scope; or it is a residual risk of the delivered work that prevents closing no criterion, which the closing report groups in one ⏳ line, as [execution.md](execution.md) defines.
 - In doubt, it blocks.
-- The coordinator writes each classification with its reason next to its line in `review/report.md`, or in a file of `review/` that the line cites.
+- The coordinator, itself or through one delegate at a time when its governing instructions require delegation, writes each classification with its reason next to its line in `review/report.md`, or in a file of `review/` that the line cites.
 - The triage never makes a check more permissive and never changes a criterion, and every decision that changes what the plan authorizes goes to the user.
 
 ## Report

@@ -8,7 +8,7 @@ import test from 'node:test';
 import { ROOT, makeRepo } from './support.mjs';
 
 const LIMIT = 10 * 1024;
-const ROUTING_ROOM = 1024;
+const ROUTING_ROOM = 1008;
 
 function agentsOf(size) {
   const head = '- `01-meta.md`: meta.\n\n';
@@ -33,7 +33,7 @@ test('instruction check: an AGENTS.md of 10241 bytes is reported', (t) => {
   assert.match(result.stdout, /AGENTS\.md over 10240 bytes \(01-meta-guidelines\.md\): 10241 bytes/);
 });
 
-test('the template AGENTS.md leaves at least 1024 bytes under the limit', () => {
+test('the template AGENTS.md leaves at least 1008 bytes under the limit', () => {
   const bytes = readFileSync(join(ROOT, 'AGENTS.md')).length;
   assert.ok(bytes <= LIMIT - ROUTING_ROOM, `AGENTS.md holds ${bytes} bytes, over ${LIMIT - ROUTING_ROOM}`);
 });

@@ -109,9 +109,12 @@ test('the template checks run without asking, and that allow rule reaches no oth
   }
 });
 
-// A plain push only adds to the remote; these forms overwrite or delete what it holds.
-const PUSHES = ['git push', 'git push origin main', 'git push -u origin feature', 'git push origin 2.4.0',
-  'git -C sub push origin main', 'git push --follow-tags'];
+// A commit and a push both ask, so a subagent that runs one gets the user's approval through the permission prompt, which
+// the sandbox's auto-approval and the allow rules never skip; a push that overwrites or deletes remote refs asks as before.
+const WRITES = ['git push', 'git push origin main', 'git push -u origin feature', 'git push origin 2.4.0', 'git -C sub push origin main',
+  'git push --follow-tags', 'git commit', 'git commit -m "x"', 'git commit --amend --no-edit', 'git -C sub commit -m x',
+  'git -c user.name=x commit -m y', 'git --no-pager commit -m x'];
+const LOCAL = ['git status', 'git log --oneline -5', 'git diff', 'git add a.txt', 'git show HEAD', 'git -C sub status', 'git branch'];
 const OVERWRITES = ['git push --force', 'git push -f origin main', 'git push origin main --force-with-lease',
   'git push origin +main', 'git push --delete origin old', 'git push origin -d old', 'git push --mirror',
   'git push --prune origin', 'git -C sub push --force origin main',
@@ -119,14 +122,15 @@ const OVERWRITES = ['git push --force', 'git push -f origin main', 'git push ori
   'git push --de origin old', 'git push --m', 'git push --pru origin', 'git -c remote.origin.mirror=true push',
   'git --config-env=remote.origin.mirror=MIRROR push'];
 
-test('a plain git push runs without asking, and one that overwrites or deletes remote refs asks', () => {
+test('every git commit and git push asks, no allow or exclusion rule reaches them, and the local git commands do not ask', () => {
   for (const tool of TOOLS) {
-    for (const command of PUSHES) {
-      assert.ok(!rules(settings.permissions.ask, tool).some((pattern) => matches(pattern, command)), `${tool} ask: ${command}`);
+    const asks = (command) => rules(settings.permissions.ask, tool).some((pattern) => matches(pattern, command));
+    for (const command of [...WRITES, ...OVERWRITES]) {
+      assert.ok(asks(command), `${tool} ask: ${command}`);
+      assert.ok(!rules(settings.permissions.allow, tool).some((pattern) => matches(pattern, command)), `${tool} allow: ${command}`);
+      assert.ok(!settings.sandbox.excludedCommands.some((pattern) => matches(pattern, command)), `exclusion: ${command}`);
     }
-    for (const command of OVERWRITES) {
-      assert.ok(rules(settings.permissions.ask, tool).some((pattern) => matches(pattern, command)), `${tool} ask: ${command}`);
-    }
+    for (const command of LOCAL) assert.ok(!asks(command), `${tool} ask: ${command}`);
   }
 });
 

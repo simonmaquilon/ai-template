@@ -83,6 +83,7 @@ The rest of the agent tooling is pinned by its own configuration and listed unde
 | Client | Minimum version | Requirement | Source |
 | --- | --- | --- | --- |
 | Claude Code | 2.1.233 | Task tracking in all models via `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` in `.claude/settings.json` | [Environment variables](https://code.claude.com/docs/en/env-vars) |
+| Codex CLI | 0.159.0 | The `gpt-6.1-terra` model of the fast-tier role `copilot_terra` in `.codex/agents/copilot-terra.toml` | [Models](https://learn.chatgpt.com/docs/models) |
 
 ## Project Tooling
 

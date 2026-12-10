@@ -107,6 +107,10 @@
     ],
     "ask": [
       "Edit(/.playwright/observe.config.json)",
+      "Bash(git commit*)",
+      "Bash(git -* commit*)",
+      "Bash(git push*)",
+      "Bash(git -* push*)",
       "Bash(git*push*--force*)",
       "Bash(git*push* -f*)",
       "Bash(git*push*--de*)",
@@ -211,6 +215,10 @@
       "Bash(npm publish*)",
       "Bash(npm * publish*)",
       "Bash(node .scripts/release.mjs*)",
+      "PowerShell(git commit*)",
+      "PowerShell(git -* commit*)",
+      "PowerShell(git push*)",
+      "PowerShell(git -* push*)",
       "PowerShell(git*push*--force*)",
       "PowerShell(git*push* -f*)",
       "PowerShell(git*push*--de*)",
@@ -654,6 +662,15 @@
             "type": "command",
             "command": "node",
             "args": [
+              "${CLAUDE_PROJECT_DIR}/.scripts/check-file-length.mjs",
+              "--hook"
+            ],
+            "statusMessage": "Checking file lengths before the subagent finishes"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
               "${CLAUDE_PROJECT_DIR}/.scripts/check-plan-stop.mjs"
             ],
             "statusMessage": "Checking the subagent's plan execution before finishing"
@@ -665,7 +682,7 @@
   "enabledPlugins": {
     "typescript-lsp@claude-plugins-official": true
   },
-  "model": "fable",
+  "model": "opus",
   "effortLevel": "medium",
   "outputStyle": "Concise",
   "viewMode": "focus",

@@ -90,7 +90,7 @@ const clip = (line) => {
 
 // What keeps the plan's execution from ending, one line each, or the paths that could not be read. For a subagent,
 // `agent` gives when it started and when the next subagent of its session started: only the fragments whose before
-// record it opened between the two count, never the report's lines, since the coordinator alone writes the report.
+// record it opened between the two count, never the report's lines, since the coordinator alone writes the report, itself or through one delegate at a time when its governing instructions require delegation.
 export function openItems(root, plan, agent, questions, answered = new Set()) {
   const index = readPlanFile(root, plan, 'build/00-index.md');
   const report = readPlanFile(root, plan, 'review/report.md');

@@ -122,3 +122,13 @@ test('finding 19: guidance requires a replacement reviewer to receive the unfini
   const stop = REVIEW.split('\n').find((line) => line.startsWith('- Stop conditions:')) ?? '';
   assert.match(stop, /after three correction cycles.*what still fails is reported as a pending risk/, 'one remaining correction, no fourth cycle');
 });
+
+test('the coordinator that works alone does it itself or through one delegate when its instructions require delegation', () => {
+  const salvo = 'itself or through one delegate at a time when its governing instructions require delegation';
+  const skill = readFileSync(join(SKILLS, 'prompt-plan', 'SKILL.md'), 'utf8');
+  const references = ['plan-workspace.md', 'warning-triage.md'].map((name) => readFileSync(join(SKILLS, 'prompt-plan', 'references', name), 'utf8'));
+  const lines = [skill, EXECUTION, ...references].flatMap((text) => text.split('\n'))
+    .filter((line) => /coordinator alone|coordinator-only|written only by the coordinator|The coordinator\b.*writes each classification/.test(line));
+  assert.equal(lines.length, 5, 'the five places that keep work in the coordinator');
+  for (const line of lines) assert.equal(line.split(salvo).length, 2, line.slice(0, 80));
+});

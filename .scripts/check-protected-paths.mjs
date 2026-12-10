@@ -115,7 +115,7 @@ function after() {
     if (changed.length === 0) return;
     const more = changed.length > SHOWN ? `, and ${changed.length - SHOWN} more` : '';
     const context = `${RULE}: the shell command that just ran changed paths this project protects: ${changed.slice(0, SHOWN).join(', ')}${more}. `
-      + 'Tell the user, in their language, which paths changed and by which command; do not restore or delete them, since whether to keep the change is the user\'s decision.';
+      + 'Report which paths changed and by which command to the user, in their language, or, as a subagent, to your caller; do not restore or delete them, since whether to keep the change is the user\'s decision.';
     const hookEventName = input?.hook_event_name === 'PostToolUseFailure' ? 'PostToolUseFailure' : 'PostToolUse';
     console.log(JSON.stringify({ hookSpecificOutput: { hookEventName, additionalContext: context } }));
   } catch {}
