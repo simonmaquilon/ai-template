@@ -7,7 +7,8 @@
 //      with the extension .log, .tmp, .orig or .rej, modified after the turn marker of check-file-length.mjs
 //      (.temp/check-file-length/<session_id>), as check-observation.mjs counts; without a marker it says nothing.
 //   3. The closing line (the closing-line rule of AGENTS.md): the last non-empty line of last_assistant_message outside
-//      fenced code blocks, once a bullet and ** are removed, starts with ✅, ⏳ or ❌, or starts with ❓ and ends in ? or ？.
+//      fenced code blocks and HTML comments, once a bullet and ** are removed, starts with ✅, ⏳ or ❌, or starts with ❓
+//      and ends in ? or ？.
 // The first two only warn. The third blocks, with the brake of stop-brake.mjs that check-file-length.mjs uses, but with
 // a state file of its own (.temp/check-file-length/<session_id>.close, not its <session_id>.stop), so the two hooks,
 // which run in parallel, never spend each other's blocks: at most once in a turn, whatever stop_hook_active says, and
@@ -72,17 +73,30 @@ function strayFiles(session) {
   return `Untracked files that look like stray output: ${shown}${more}. ${RULE_TEMP}.`;
 }
 
-// The last non-empty line outside fenced code blocks, or null when there is none. The block rule is that of
-// plan-stop-questions.mjs: a run of three or more backticks or tildes after at most three spaces opens a block, and a
-// run of the same character, at least as long as the opening one and followed by no text, closes it.
+// The last non-empty line outside fenced code blocks and HTML comments, or null when there is none. Both rules are those
+// of finalQuestions in plan-stop-questions.mjs. A run of three or more backticks or tildes after at most three spaces
+// opens a block, and a run of the same character, at least as long as the opening one and followed by no text, closes
+// it. A comment follows the HTML blocks of type 2 of CommonMark: a line outside a block that opens with at most three
+// spaces and then <!-- starts one, which ends at the first line, the starting one included, that holds -->, and every
+// line of it is hidden; a <!-- anywhere else in a line is plain text. A fence line inside a comment opens no block, and
+// a comment inside a block is part of the block.
 function lastLine(text) {
   let fence = '';
+  let comment = false;
   let last = null;
   for (const row of text.split(/\r?\n/)) {
     const boundary = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(row);
-    if (boundary && !fence) fence = boundary[1];
-    else if (boundary && boundary[1][0] === fence[0] && boundary[1].length >= fence.length && !boundary[2].trim()) fence = '';
-    else if (!fence && row.trim() !== '') last = row;
+    if (!comment && boundary) {
+      if (!fence) fence = boundary[1];
+      else if (boundary[1][0] === fence[0] && boundary[1].length >= fence.length && !boundary[2].trim()) fence = '';
+      continue;
+    }
+    if (fence) continue;
+    if (comment || /^ {0,3}<!--/.test(row)) {
+      comment = !row.includes('-->');
+      continue;
+    }
+    if (row.trim() !== '') last = row;
   }
   return last;
 }

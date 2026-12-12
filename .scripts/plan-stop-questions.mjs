@@ -46,7 +46,11 @@ export function openLines(text) {
   });
 }
 
-// Only questions in the client's final assistant message can pause a stop. They carry no approval.
+// Only questions in the client's final assistant message can pause a stop. They carry no approval. Fenced code blocks
+// and HTML comments hide their lines, and check-turn-close.mjs reads the closing line with the same rules. A comment
+// follows the HTML blocks of type 2 of CommonMark: a line outside a fenced block that opens with at most three spaces
+// and then <!-- starts one, which ends at the first line, the starting one included, that holds -->; a <!-- anywhere
+// else in a line is plain text.
 export function finalQuestions(input, subagent) {
   if (input.hook_event_name !== (subagent ? 'SubagentStop' : 'Stop') || typeof input.last_assistant_message !== 'string') return [];
   const questions = [];
@@ -60,10 +64,8 @@ export function finalQuestions(input, subagent) {
       continue;
     }
     if (fence) continue;
-    const opensComment = line.lastIndexOf('<!--');
-    const closesComment = line.lastIndexOf('-->');
-    if (comment || opensComment !== -1) {
-      comment = opensComment > closesComment || (comment && closesComment === -1);
+    if (comment || /^ {0,3}<!--/.test(line)) {
+      comment = !line.includes('-->');
       continue;
     }
     const match = FINAL.exec(line);
