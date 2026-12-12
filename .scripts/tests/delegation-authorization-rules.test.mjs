@@ -40,12 +40,11 @@ test('14-delegation.md has the session do the work itself, and name it, when the
   assert.ok(!read('.agents/instructions/14-delegation.md').includes('report the gap'));
 });
 
-test('AGENTS.md keeps in the session what the delegation module keeps there, and the stack names the Codex CLI version terra needs', () => {
+test('AGENTS.md keeps in the session what the delegation module keeps there', () => {
   assert.ok(read('AGENTS.md').includes('the session, after loading instructions and skills, only converses'));
   assert.ok(read('AGENTS.md').includes('before any read, search, command, or edit beyond loading, and before delegating to a subagent.'));
   assert.ok(read('AGENTS.md').includes('test, and check, subagent results included, starting at the fast tier, except what the delegation module keeps in the session.'));
   assert.ok(!read('AGENTS.md').includes('review of subagent results'), 'a review is the strong tier, so the session checks what subagents return');
-  assert.match(read('.docs/stack.md'), /^\| Codex CLI \| 0\.159\.0 \| [^|]*gpt-6\.1-terra[^|]* \| \[[^\]]+\]\(https:\/\/learn\.chatgpt\.com\/docs\/models\) \|$/m);
 });
 
 test('the fast-tier agents act on an authorization their brief quotes, and the documents tell a derived project what moved', () => {

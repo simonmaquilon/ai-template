@@ -78,13 +78,6 @@ The tooling that the template's agent configuration runs. `.agents/tool-versions
 
 The rest of the agent tooling is pinned by its own configuration and listed under Agent and Automation Inventory.
 
-### Client Requirements
-
-| Client | Minimum version | Requirement | Source |
-| --- | --- | --- | --- |
-| Claude Code | 2.1.233 | Task tracking in all models via `env.CLAUDE_CODE_ENABLE_TODO_TOOLS` in `.claude/settings.json` | [Environment variables](https://code.claude.com/docs/en/env-vars) |
-| Codex CLI | 0.159.0 | The `gpt-6.1-terra` model of the fast-tier role `copilot_terra` in `.codex/agents/copilot-terra.toml` | [Models](https://learn.chatgpt.com/docs/models) |
-
 ## Project Tooling
 
 Tooling that the project adds to the agent configuration, such as the binary of another language server, with the columns below, which hold the version `run-pinned.mjs` reads; adopting a newer template version never changes it.
