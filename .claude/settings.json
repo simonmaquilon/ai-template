@@ -636,6 +636,14 @@
               "${CLAUDE_PROJECT_DIR}/.scripts/check-observation.mjs"
             ],
             "statusMessage": "Checking the browser observation of changed web surfaces"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "${CLAUDE_PROJECT_DIR}/.scripts/check-turn-close.mjs"
+            ],
+            "statusMessage": "Checking the end of the turn: background tasks, stray files, and the closing line"
           }
         ]
       }

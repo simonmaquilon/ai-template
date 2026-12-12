@@ -208,6 +208,12 @@
             "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$r/.scripts/check-observation.mjs\" ] || exit 0; node \"$r/.scripts/check-observation.mjs\"",
             "commandWindows": "node -e \"const c=require('child_process'),p=require('path'),u=require('url'),f=require('fs');let r;try{r=c.execFileSync('git',['rev-parse','--show-toplevel'],{stdio:['ignore','pipe','ignore']}).toString().trim()}catch{process.exit(0)}const s=p.join(r,'.scripts','check-observation.mjs');if(f.existsSync(s))import(u.pathToFileURL(s))\"",
             "statusMessage": "Checking the browser observation of changed web surfaces"
+          },
+          {
+            "type": "command",
+            "command": "r=$(git rev-parse --show-toplevel 2>/dev/null) && [ -f \"$r/.scripts/check-turn-close.mjs\" ] || exit 0; node \"$r/.scripts/check-turn-close.mjs\"",
+            "commandWindows": "node -e \"const c=require('child_process'),p=require('path'),u=require('url'),f=require('fs');let r;try{r=c.execFileSync('git',['rev-parse','--show-toplevel'],{stdio:['ignore','pipe','ignore']}).toString().trim()}catch{process.exit(0)}const s=p.join(r,'.scripts','check-turn-close.mjs');if(f.existsSync(s))import(u.pathToFileURL(s))\"",
+            "statusMessage": "Checking the end of the turn: background tasks, stray files, and the closing line"
           }
         ]
       }

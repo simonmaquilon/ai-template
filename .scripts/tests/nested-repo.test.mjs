@@ -50,6 +50,7 @@ test('claude: no hook reads, blocks, writes, or deletes in an independent reposi
   assert.equal(repo.git('-C', 'nested', 'add', '--', 'big.mjs').status, 0);
   step('PostToolUse', 'check-file-length.mjs', edit(nested));
   step('Stop', 'check-file-length.mjs', { stop_hook_active: false });
+  step('Stop', 'check-turn-close.mjs', { last_assistant_message: 'No closing line.', background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'watcher' }] });
 
   const quiet = Object.fromEntries(Object.keys(observed).map((hook) => [hook, 'silent']));
   observed['nested/empty'] = existsSync(join(nested, 'empty')) ? 'kept' : 'removed';
