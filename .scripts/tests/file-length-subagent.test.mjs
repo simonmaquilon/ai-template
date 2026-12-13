@@ -1,5 +1,5 @@
 // The SubagentStop pass of check-file-length.mjs: a subagent that created or grew a source file over the limit is sent
-// back to split it, once, with a message addressed to it, and that block neither carries the continuation token of a
+// back once, with a message addressed to it that has it move its new code or return any split to its caller, and that block neither carries the continuation token of a
 // session stop nor spends the session's own brake.
 
 import assert from 'node:assert/strict';
@@ -31,7 +31,8 @@ for (const client of ['claude', 'codex']) {
     const first = stop();
     assert.equal(first.status, 2);
     assert.match(first.stderr, /^Source files over 150 lines \(03-code-authoring\.md\): big\.go \(151 lines, new\)\. /);
-    assert.match(first.stderr, /Split each file you changed along responsibility boundaries now/);
+    assert.match(first.stderr, /Move the new code of this change, or part of it, to other files along responsibility boundaries, or return to your caller as an open decision any split of code the request does not cover instead of splitting it; a file already over the limit may change but must not grow; /);
+    assert.doesNotMatch(first.stderr, /ask the user/);
     assert.match(first.stderr.trimEnd(), /return any other file to your caller as not yours\.$/);
     assert.doesNotMatch(first.stderr, /continuation/);
     const again = stop({ stop_hook_active: true });
@@ -48,8 +49,9 @@ test('the block of a subagent leaves the brake of the session stop untouched, an
   assert.equal(hook(subagent('s1', { agent_id: 'a2' })).status, 2, 'each subagent is sent back once');
   const session = hook({ session_id: 's1', hook_event_name: 'Stop', stop_hook_active: false });
   assert.equal(session.status, 2);
+  assert.match(session.stderr, /Move the new code of this change, or part of it, to other files along responsibility boundaries, or, before splitting code the request does not cover, ask the user or, as a subagent, return it to your caller as an open decision; a file already over the limit may change but must not grow\. /);
   assert.match(session.stderr.trimEnd(), /Fix the files this task changed and report any other as user-owned\. \[check-file-length:continuation\]$/);
-  assert.doesNotMatch(session.stderr, /your caller/);
+  assert.doesNotMatch(session.stderr, /instead of splitting it|as not yours/);
 });
 
 test('a subagent stop without a session id still blocks once, and a continued one goes through', (t) => {

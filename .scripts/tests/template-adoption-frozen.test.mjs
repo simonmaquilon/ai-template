@@ -1,0 +1,102 @@
+// Freezes the published entries of the adoption note: a version that was tagged and released never has its entry
+// edited, because a derived project adopts from it. An entry is a list line starting with `- X.Y.Z:` plus the lines
+// after it up to the next list item, blank line or heading (the note keeps one line per entry); its text, joined with
+// LF, is hashed with sha256 and compared with FROZEN. The notes of unversioned releases, which carry no `- X.Y.Z:`, are
+// not covered. A new entry is frozen by adding its hash to FROZEN in the commit that adds the entry.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { ADOPTION } from '../template-files.mjs';
+import { ROOT } from './support.mjs';
+
+const FROZEN = {
+  '9.1.1': '9b567fe8c2c41c7dcda305b14058b5cf53adab85008bd7a0de7af3c69ff54f1b',
+  '10.0.0': '9e8d13536a2261398c7c3fcfc55148a910fc45ba6ea7404a001208c7829847e3',
+  '11.0.0': '2a6405f851cf3c1898c46f7eb53e8b8b201fe0c8362c08beaf8657a398f51b5c',
+  '12.0.0': '6f3ad6ae7fccf65987b662c4fcbd4f6d4383bd12f6fee1eec19cdb5d10a960da',
+  '13.0.0': 'b26e8c6398c91de87df6a34e5cdf1383cc8de1c05ba098c6d06394203ca53e57',
+  '14.0.0': '412538bcfc28c8460adb9173e690bbf94758726cfe84c99b44b23efb05cf7928',
+  '15.0.0': '365df5cffeb81ff76f3172678e23e5bd9ff146869940ac1c484659e81efa7aea',
+  '16.0.0': 'c57ffc6b8194bae52c84f59749049699143fd87e5fabf31124ac65ce36419483',
+};
+
+const sha256 = (text) => createHash('sha256').update(text).digest('hex');
+
+// Every `- X.Y.Z:` entry of the note, in file order, as [version, text].
+function entries(note) {
+  const lines = note.split(/\r?\n/);
+  return lines.flatMap((line, start) => {
+    const version = /^- (\d+\.\d+\.\d+):/.exec(line)?.[1];
+    if (!version) return [];
+    let end = start + 1;
+    while (end < lines.length && !/^(- |#|\s*$)/.test(lines[end])) end++;
+    return [[version, lines.slice(start, end).join('\n')]];
+  });
+}
+
+// What is wrong between the entries of a note and the hashes frozen for them, one message per version.
+function problems(note, frozen) {
+  const seen = new Set();
+  const found = [];
+  for (const [version, text] of entries(note)) {
+    const hash = sha256(text);
+    if (seen.has(version)) found.push(`The ${version} entry appears twice in the adoption note: each published version has one entry`);
+    else if (!Object.hasOwn(frozen, version)) found.push(`The ${version} entry has no hash in FROZEN: freeze a new entry by adding '${version}': '${hash}' to FROZEN in the commit that adds the entry`);
+    else if (frozen[version] !== hash) found.push(`The ${version} entry changed: an entry is not edited once its version is published; before publishing it, a correction also updates its hash in FROZEN (frozen sha256 ${frozen[version]}, found ${hash})`);
+    seen.add(version);
+  }
+  for (const line of note.split(/\r?\n/)) {
+    if (/^- \d+\.\d+\.\d+(?![\d:])/.test(line)) found.push(`The line '${line}' starts with a version but no colon: version entries are written as \`- X.Y.Z:\` so they can be frozen`);
+  }
+  for (const version of Object.keys(frozen)) {
+    if (!seen.has(version)) found.push(`FROZEN holds ${version}, but the adoption note has no entry for it: published entries are not removed`);
+  }
+  return found;
+}
+
+const note = readFileSync(join(ROOT, ADOPTION), 'utf8');
+
+test('the published entries of the adoption note are the ones frozen, and each frozen version still has its entry', () => {
+  assert.deepEqual(problems(note, FROZEN), []);
+});
+
+test('an entry of the real note altered by one character, in memory, no longer matches its frozen hash', () => {
+  const altered = note.replace('- 15.0.0: cambia', '- 15.0.0: cambio');
+  assert.equal(altered.length, note.length);
+  assert.notEqual(altered, note);
+  const changed = problems(altered, FROZEN).filter((line) => line.includes('15.0.0'));
+  assert.equal(changed.length, 1);
+  assert.match(changed[0], /The 15\.0\.0 entry changed: an entry is not edited once its version is published; before publishing it, a correction also updates its hash in FROZEN \(/);
+  assert.notEqual(sha256(new Map(entries(altered)).get('15.0.0')), sha256(new Map(entries(note)).get('15.0.0')));
+});
+
+test('an entry runs to the next list item, blank line or heading, and a line without a version is no entry', () => {
+  const text = '- 1.0.0: a\n  more\r\n- other: x\n- 1.0.1: b\n## Heading\n- 1.0.2: c\n\nParagraph\n';
+  assert.deepEqual(entries(text), [['1.0.0', '- 1.0.0: a\n  more'], ['1.0.1', '- 1.0.1: b'], ['1.0.2', '- 1.0.2: c']]);
+});
+
+test('an entry with no frozen hash is reported with the hash to add, and a frozen version without an entry is reported', () => {
+  const text = '- 1.0.0: a\n- 1.0.1: b\n';
+  const found = problems(text, { '1.0.0': sha256('- 1.0.0: a') });
+  assert.equal(found.length, 1);
+  const [added] = found;
+  assert.match(added, /The 1\.0\.1 entry has no hash in FROZEN: freeze a new entry by adding '1\.0\.1': '[0-9a-f]{64}' to FROZEN in the commit that adds the entry/);
+  assert.ok(added.includes(sha256('- 1.0.1: b')));
+  const frozen = { '1.0.0': sha256('- 1.0.0: a'), '1.0.1': sha256('- 1.0.1: b'), '0.9.0': sha256('x') };
+  assert.deepEqual(problems(text, frozen), ['FROZEN holds 0.9.0, but the adoption note has no entry for it: published entries are not removed']);
+});
+
+test('a second entry for a frozen version is reported, so it cannot hide an edit of the first', () => {
+  const text = '- 1.0.0: a\n- 1.0.0: b\n';
+  const found = problems(text, { '1.0.0': sha256('- 1.0.0: a') });
+  assert.equal(found.length, 1);
+  assert.match(found[0], /The 1\.0\.0 entry appears twice in the adoption note/);
+});
+
+test('a list line that starts with a version not followed by a colon is reported, because it could not be frozen', () => {
+  const found = problems('- 17.0.0 (MAJOR): a\n- 1.0.10: b\n', { '1.0.10': sha256('- 1.0.10: b') });
+  assert.equal(found.length, 1);
+  assert.match(found[0], /^The line '- 17\.0\.0 \(MAJOR\): a' starts with a version but no colon: version entries are written as `- X\.Y\.Z:` so they can be frozen$/);
+});

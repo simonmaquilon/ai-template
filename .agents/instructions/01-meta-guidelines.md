@@ -6,7 +6,7 @@ Read before editing `AGENTS.md`, an instruction module, a primary-reference or r
 - Give every module a routing entry in `AGENTS.md`, as an unindented list item, that states only when to load it, matching the module's scope line.
 - Give each module a unique two-digit prefix used as a stable identifier, not a reading order; this file holds `01`, the template takes prefixes below `50`, a derived project numbers its own modules from `50`, and neither reuses a prefix it retired.
 - Name each module for the decision area it governs; group subjects that load together, and split a module when part of it applies in cases where the rest does not.
-- Keep `AGENTS.md` within 10 KB and each module within 6 KB, as `check-instructions.mjs` measures; condense or split before exceeding them, never by dropping an independent requirement.
+- Keep `AGENTS.md` within 10 KB and each module within 6 KB, as `check-instructions.mjs` measures; when an addition would exceed them, ask the user before condensing, splitting, rewording, or moving text the request does not cover, and never drop an independent requirement.
 - Write one operational decision per rule on a single line, and start a rule that applies only at some change levels by naming those levels.
 - Avoid citing one module from another: a rule that needs another module's subject belongs in that module's routing condition or in `AGENTS.md`.
 - Keep baseline rules independent of named tools, products, vendors, languages, and frameworks; state the required capability and resolve concrete tools through skills, configuration, and `.readme/`.

@@ -14,8 +14,8 @@
 // and turn, none twice for the same set of violations and at most three; without a session id or a turn
 // marker it keeps no count, and a stop that was continued passes. The reason a stop block gives ends with
 // a token, which keeps a continuation prompt from redoing the turn marker. A SubagentStop checks the
-// same files, sends the subagent back once, outside that brake, with a reason that tells it to split its
-// own files and return the rest; the event name or an agent_id marks a subagent.
+// same files, sends the subagent back once, outside that brake, with a reason that tells it to move its new
+// code to another file or return any split to its caller, and to return the rest; the event name or an agent_id marks a subagent.
 
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
@@ -140,7 +140,7 @@ const sendBack = () => (subagent ? input.stop_hook_active !== true : !session ||
 if (violations.length > 0 && (input.tool_input || sendBack())) {
   console.error(
     `Source files over ${LIMIT} lines (03-code-authoring.md): ${[...new Set(violations)].join('; ')}. ` +
-      `Split each ${subagent ? 'file you changed ' : ''}along responsibility boundaries now; a file already over the limit may change but must not grow` +
+      `Move the new code of this change, or part of it, to other files along responsibility boundaries, ${subagent ? 'or return to your caller as an open decision any split of code the request does not cover instead of splitting it' : 'or, before splitting code the request does not cover, ask the user or, as a subagent, return it to your caller as an open decision'}; a file already over the limit may change but must not grow` +
       (subagent ? '; return any other file to your caller as not yours.' : `. Fix the files this task changed and report any other as user-owned.${input.tool_input ? '' : ` ${FILE_LENGTH_TOKEN}`}`),
   );
   process.exit(2);
