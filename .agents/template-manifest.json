@@ -1,7 +1,7 @@
 {
   "version": "17.0.0",
   "files": {
-    ".agents/instructions/01-meta-guidelines.md": "5efc1a31e2c0ca64befed5bdeeb1caa530243946",
+    ".agents/instructions/01-meta-guidelines.md": "24edc4bfe183f6e4cf2ed58a080cdbec66e8a1cc",
     ".agents/instructions/02-change-workflow.md": "e65746c6b9df46115d1cc63ac35f65462056ef25",
     ".agents/instructions/03-code-authoring.md": "2d47dc38fd57f9193e6f03d42bb445eef71ca748",
     ".agents/instructions/04-validation-and-testing.md": "ed8d99bb6cd1cb5d602451bc6bbd1fca14959e69",
@@ -17,7 +17,7 @@
     ".agents/instructions/14-delegation.md": "369f787e85a8f39a2b38a6ca7fc8d6006173fa0d",
     ".agents/instructions/15-contracts-and-automation.md": "a066ef7a9b14e48832229d144db323a710f5bf3f",
     ".agents/instructions/16-command-execution.md": "0802d7dcf182f14106d0902f0e835def10ede82e",
-    ".agents/skills/commit/SKILL.md": "0d87d9b27fbb5f1ca2252817cafb33290b8b075e",
+    ".agents/skills/commit/SKILL.md": "1b072e1cac52862f66ada312f9711c9c77f9996d",
     ".agents/skills/commit/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/prompt-plan/SKILL.md": "4483b60af67204905adb324f3999ee287926dd84",
     ".agents/skills/prompt-plan/agents/openai.yaml": "fcf9655e665fb7c0844ea32dcdc360fc180237ec",
