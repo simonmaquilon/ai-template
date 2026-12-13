@@ -27,4 +27,4 @@ Read before planning a normal or risk change, before any read, search, command, 
 - When relaying to the person an approval a subagent requests, ask for it only for that action and warn that a broader grant reaches the whole session.
 - Check a subagent's result through a fast-tier subagent that reads its diff and samples the lines its findings cite when a decision or an edit depends on them, and return a result that lacks that evidence to the subagent instead of gathering it in the session, and never check the checker's own report.
 - Summarize a subagent's result for the user instead of repeating it, and never delegate obtaining an approval or a decision owed to the user, or the final report.
-- Close a change's report with the distribution: the tasks sent to each tier, one sentence of reason for each above the fast tier, and any execution the session ran itself, with its reason.
+- Before the closing line, give a change's distribution: the tasks sent to each tier, one sentence of reason for each above the fast tier, and any execution the session ran itself, with its reason.

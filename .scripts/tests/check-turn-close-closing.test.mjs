@@ -1,9 +1,9 @@
 // The closing-line check of the Stop hook check-turn-close.mjs (the rule of AGENTS.md that starts "End every turn's
 // final message with one closing line"): it removes the fenced code blocks of last_assistant_message and takes the last
-// non-empty line. That line is valid when, once a bullet prefix (- or *) and ** formatting are removed, it starts with
-// ✅, ⏳ or ❌, or starts with ❓ and ends in ? or ？. Otherwise the hook blocks, unless stop_hook_active is true, and then it
-// only adds the warning to systemMessage. A missing or empty message says nothing. Warnings of the other checks share
-// the same JSON, and the exit status is always 0.
+// non-empty line. That line is valid when, once ** formatting is removed, it starts with ✅, ⏳ or ❌, or starts with ❓ and
+// ends in ? or ？. A line with a bullet is never valid (check-turn-close-list.test.mjs). Otherwise the hook blocks, unless
+// stop_hook_active is true, and then it only adds the warning to systemMessage. A missing or empty message says nothing.
+// Warnings of the other checks share the same JSON, and the exit status is always 0.
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -19,12 +19,8 @@ const VALID = {
   'a failed line': '❌ The check failed.',
   'a question with the ascii mark': '❓ Shall I proceed with the migration?',
   'a question with the full-width mark': '❓ ¿Sigo con la migración？',
-  'a done line after a bullet dash': '- ✅ Done.',
-  'a pending line after a bullet asterisk': '* ⏳ Waiting.',
   'a failed line in bold': '**❌ The check failed.**',
-  'a done line in bold and after a bullet': '- **✅ Done.**',
   'a question with the mark in bold': '**❓** Shall I proceed?',
-  'a question after a bullet with the mark in bold': '* **❓** Shall I proceed？',
   'a closing line after a long body': 'Report.\n\nMore detail on the change.\n\n✅ Done.',
   'a closing line followed by blank lines': '✅ Done.\n\n  \n\n',
   'a closing line followed by a code block': `✅ Done.\n${FENCE}js\nconst a = 1;\n${FENCE}`,
@@ -105,6 +101,12 @@ test('empty or invalid stdin says nothing about the closing line', (t) => {
   silent(stop(repo, null, ''), 'empty stdin');
   silent(stop(repo, null, '{ not json'), 'invalid JSON');
   silent(stop(repo, null, 'null'), 'null input');
+});
+
+test('a missing message silences an empty input, not a missing session_id: a message without it blocks unless stop_hook_active', (t) => {
+  const repo = makeRepo(t);
+  assert.equal(JSON.parse(stop(repo, { last_assistant_message: 'All good.' }).stdout).decision, 'block');
+  assert.equal(JSON.parse(stop(repo, { last_assistant_message: 'All good.', stop_hook_active: true }).stdout).decision, undefined);
 });
 
 test('the block and the warning of a live task come in the same JSON, with the rule of command execution in systemMessage', (t) => {

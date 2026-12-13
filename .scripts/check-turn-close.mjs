@@ -7,8 +7,9 @@
 //      with the extension .log, .tmp, .orig or .rej, modified after the turn marker of check-file-length.mjs
 //      (.temp/check-file-length/<session_id>), as check-observation.mjs counts; without a marker it says nothing.
 //   3. The closing line (the closing-line rule of AGENTS.md): the last non-empty line of last_assistant_message outside
-//      fenced code blocks and HTML comments, once a bullet and ** are removed, starts with ✅, ⏳ or ❌, or starts with ❓
-//      and ends in ? or ？.
+//      fenced code blocks and HTML comments, once ** is removed, starts with ✅, ⏳ or ❌, or starts with ❓ and ends in ?
+//      or ？. A line with a bullet never does: it is an item of a status list, which AGENTS.md keeps apart from the closing
+//      line.
 // The first two only warn. The third blocks, with the brake of stop-brake.mjs that check-file-length.mjs uses, but with
 // a state file of its own (.temp/check-file-length/<session_id>.close, not its <session_id>.stop), so the two hooks,
 // which run in parallel, never spend each other's blocks: at most once in a turn, whatever stop_hook_active says, and
@@ -102,7 +103,7 @@ function lastLine(text) {
 }
 
 function validClosing(text) {
-  const row = lastLine(text)?.trim().replace(/^[-*]\s+/, '').replaceAll('**', '').trim();
+  const row = lastLine(text)?.trim().replaceAll('**', '').trim();
   if (!row) return false;
   return /^[✅⏳❌]/u.test(row) || (row.startsWith('❓') && /[?？]$/u.test(row));
 }

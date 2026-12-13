@@ -2,8 +2,8 @@
 // Keeps an execution of a prompt-plan plan from ending while it can still go on within what the user authorized
 // (prompt-plan, references/execution.md, Ending an execution). A matching final question or subagent handoff can pause
 // open work. With --turn-start, on UserPromptSubmit, it writes a marker for the session's turn under .temp/, unless the
-// prompt carries TOKEN or the continuation token of check-file-length.mjs, as the continuation either hook causes does
-// (turn-marker.mjs), and unless it is an automatic turn it marks the session's question receipts answered
+// prompt carries TOKEN or the continuation token of any blocking Stop hook, which turn-marker.mjs recognizes, as the
+// continuation a hook causes does, and unless it is an automatic turn it marks the session's question receipts answered
 // (plan-stop-receipts.mjs); with --agent-start, on SubagentStart, one marker for the subagent; with --question, after the
 // client's question tool, it records the receipt of an answered question that names [P-01] in a plan the turn touched. On
 // Stop and SubagentStop it checks the plans under .temp/plans/ that the turn, or the subagent since it started, wrote, as
