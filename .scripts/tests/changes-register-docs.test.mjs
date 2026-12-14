@@ -29,7 +29,7 @@ test('commit skill: the Delivers clause sits right before the multiple-messages 
   const text = read(SKILL);
   assert.equal(text.split(CLAUSE).length, 2, 'the clause appears once');
   assert.ok(text.includes(`${CLAUSE}separate multiple commit messages with exactly two blank lines;`));
-  assert.ok(text.includes(`before the first commit message; ${CLAUSE}`));
+  assert.ok(text.includes(`before the rest of that message; ${CLAUSE}`));
   assert.ok(!text.includes('when a group delivers a change that'), 'the previous clause start is gone');
   assert.ok(text.includes('include the bullet list only when the change has non-obvious context'), 'the following rules stay');
 });
