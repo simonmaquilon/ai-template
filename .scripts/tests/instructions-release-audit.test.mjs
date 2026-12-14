@@ -19,6 +19,7 @@ const brief = [
   'Evalúa sus responsabilidades, dependencias, jerarquías e interacciones. Identifica inconsistencias, contradicciones, redundancias, ambigüedades, solapamientos y vacíos, e informa de ellos.',
   'Comprueba que todos los componentes estén correctamente articulados, sincronizados y alineados bajo criterios comunes, respetando sus responsabilidades específicas.',
   'El objetivo es una plantilla limpia, consistente, coherente y mantenible, completamente preparada para el desarrollo de software, sin conflictos entre instrucciones, divergencias de implementación ni comportamientos inesperados.',
+  'Comprueba además el nivel de la versión que te propone quien prepara la release: para cada cambio desde la última release, indica con su razón si obliga a un proyecto derivado a migrar algo, si añade algo compatible o si no hace ninguna de las dos cosas, y confirma que la versión propuesta toma el nivel más alto de esos cambios, según `12-version-control.md`.',
 ];
 
 test('a rule has an agent in a clean context that wrote none of the release changes audit the template read-only before the version is raised', () => {
@@ -35,10 +36,11 @@ test('the audit rule names every component of the template and its configuration
   }
 });
 
-test('the follow-up rule says the audit weighs each component and reports the six kinds of finding', () => {
+test('the follow-up rule says the audit weighs each component, reports the six kinds of finding, and checks the level of the proposed version', () => {
   const [rule, ...extra] = find(/weighs/, /reports/);
   assert.ok(rule && extra.length === 0);
   assert.match(rule, /responsibility, dependencies, hierarchy, and interactions/);
+  assert.match(rule, /checks that the version proposed to it takes the highest level among the changes since the last published version/);
   for (const kind of ['inconsistencies', 'contradictions', 'redundancies', 'ambiguities', 'overlaps', 'gaps']) {
     assert.ok(rule.includes(kind), `falta la clase ${kind}`);
   }

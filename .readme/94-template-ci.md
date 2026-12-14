@@ -47,7 +47,7 @@ En el repositorio de la plantilla el workflow está activo en GitHub; los push a
 
 ## Publicar una versión
 
-Antes de subir la versión, un agente en un contexto limpio, que no escribió ninguno de los cambios de la release, audita en solo lectura toda la plantilla y su configuración. Quien audita solo identifica e informa, y sus hallazgos confirmados se resuelven en el cambio de la versión antes de publicar: no se publica con un hallazgo confirmado sin resolver, salvo autorización explícita del usuario. Ningún script ni hook lo comprueba: lo cumple el agente que prepara la release, según `12-version-control.md`.
+Antes de subir la versión, un agente en un contexto limpio, que no escribió ninguno de los cambios de la release, audita en solo lectura toda la plantilla y su configuración. Quien prepara la release le da este encargo junto con la versión que propone. Quien audita solo identifica e informa, y sus hallazgos confirmados se resuelven en el cambio de la versión antes de publicar: no se publica con un hallazgo confirmado sin resolver, salvo autorización explícita del usuario. Ningún script ni hook lo comprueba: lo cumple el agente que prepara la release, según `12-version-control.md`.
 
 **Encargo de la auditoría**
 
@@ -58,6 +58,8 @@ Antes de subir la versión, un agente en un contexto limpio, que no escribió ni
 > Comprueba que todos los componentes estén correctamente articulados, sincronizados y alineados bajo criterios comunes, respetando sus responsabilidades específicas.
 >
 > El objetivo es una plantilla limpia, consistente, coherente y mantenible, completamente preparada para el desarrollo de software, sin conflictos entre instrucciones, divergencias de implementación ni comportamientos inesperados.
+>
+> Comprueba además el nivel de la versión que te propone quien prepara la release: para cada cambio desde la última release, indica con su razón si obliga a un proyecto derivado a migrar algo, si añade algo compatible o si no hace ninguna de las dos cosas, y confirma que la versión propuesta toma el nivel más alto de esos cambios, según `12-version-control.md`.
 
 `node .scripts/release.mjs --notes <archivo> [--timeout <minutos>]`, desde cualquier carpeta del repositorio, con las notas en un archivo no versionado, como uno bajo `.temp/`, y 60 minutos de espera por omisión. En Claude Code pide confirmación cuando se lanza en esa forma, sola desde la raíz; otra grafía, como `node ./.scripts/release.mjs`, no la activa ni sale del sandbox ([Sandbox de agentes](91-agent-sandbox.md)). `12-version-control.md` fija cuándo subir la versión y regenerar el manifiesto; este script solo publica el commit ya hecho. Sube la rama, espera al CI de ese commit consultando `gh` cada 30 segundos y, solo con el CI en verde, etiqueta el commit con la versión de `.agents/template-version`, sube el tag y crea el release con `gh release create <versión> --verify-tag --title <versión> --notes-file <archivo>`. Si ningún workflow está activo, publica igualmente y lo dice. Escribe una línea por paso y termina con código 0 al publicar. Antes de publicar, se añade a `FROZEN`, en `.scripts/tests/template-adoption-frozen.test.mjs`, el hash que imprime el test para la entrada nueva de `.readme/96-template-adoption.md`, si la release la tiene, en el mismo commit que la añade.
 
