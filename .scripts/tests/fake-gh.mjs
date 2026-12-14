@@ -22,6 +22,20 @@ if (/^gh(\\.exe)?$/i.test(path.basename(process.argv0))) {
 }
 `;
 
+// The gh executable is made once per process and shared by every fakeGh: on Windows it is a copy of node.exe, tens of
+// megabytes written and run for each fakeGh otherwise; what each fakeGh answers comes from its own environment variables,
+// not from the executable. It is removed when the process exits.
+let sharedBin;
+function ghBin() {
+  if (sharedBin) return sharedBin;
+  const bin = mkdtempSync(join(ROOT, '.temp', 'gh-bin-'));
+  process.on('exit', () => rmSync(bin, { recursive: true, force: true, maxRetries: 5 }));
+  const exe = join(bin, WINDOWS ? 'gh.exe' : 'gh');
+  if (WINDOWS) copyFileSync(process.execPath, exe);
+  else symlinkSync(process.execPath, exe);
+  return (sharedBin = bin);
+}
+
 // runs and workflows answer `gh run list` and `gh workflow list`, as objects or, for unreadable output, as text; fail
 // lists the commands, such as 'run list', that exit with status 1. vars are the environment variables that put it first on
 // PATH, and missing the ones under which no gh is found at all; calls() lists each call's arguments.
@@ -29,18 +43,14 @@ export function fakeGh(t, { runs = [], workflows = [], fail = [] } = {}) {
   mkdirSync(join(ROOT, '.temp'), { recursive: true });
   const dir = mkdtempSync(join(ROOT, '.temp', 'gh-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
-  mkdirSync(join(dir, 'bin'));
   mkdirSync(join(dir, 'empty'));
-  const exe = join(dir, 'bin', WINDOWS ? 'gh.exe' : 'gh');
-  if (WINDOWS) copyFileSync(process.execPath, exe);
-  else symlinkSync(process.execPath, exe);
   writeFileSync(join(dir, 'fake.cjs'), PRELOAD);
   writeFileSync(join(dir, 'mode.json'), JSON.stringify({ runs, workflows, fail }));
   const pathKey = Object.keys(process.env).find((name) => name.toLowerCase() === 'path') ?? 'PATH';
   const options = `--require "${join(dir, 'fake.cjs').replaceAll('\\', '/')}"`;
   return {
     dir,
-    vars: { [pathKey]: `${join(dir, 'bin')}${delimiter}${process.env[pathKey]}`, NODE_OPTIONS: options, FAKE_GH_DIR: dir },
+    vars: { [pathKey]: `${ghBin()}${delimiter}${process.env[pathKey]}`, NODE_OPTIONS: options, FAKE_GH_DIR: dir },
     missing: { [pathKey]: join(dir, 'empty') },
     calls() {
       try { return readFileSync(join(dir, 'calls.log'), 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line)); } catch { return []; }
