@@ -140,7 +140,7 @@ El sello no actúa en una copia de la plantilla, que tiene en su último commit 
 
 ## Localizar las versiones
 
-Cada versión publicada de la plantilla es una etiqueta `MAJOR.MINOR.PATCH`, sin `v` delante. Una versión MAJOR obliga a migrar algo del proyecto; una MINOR solo añade; una PATCH corrige, aclara lo que ya se exigía o solo cambia lo que afecta a la plantilla mantenida. Añade la plantilla como remoto, lista sus versiones y trae la que quieres adoptar a un espacio de nombres propio, para que sus etiquetas no se mezclen con las del proyecto:
+Cada versión publicada de la plantilla es una etiqueta `MAJOR.MINOR.PATCH`, sin `v` delante. Una versión MAJOR obliga a migrar algo del proyecto; una MINOR solo añade; una PATCH cubre el resto, como corregir, aclarar lo que ya se exigía o cambiar solo lo que afecta a la plantilla mantenida. Añade la plantilla como remoto, lista sus versiones y trae la que quieres adoptar a un espacio de nombres propio, para que sus etiquetas no se mezclen con las del proyecto:
 
 ```bash
 git remote add --no-tags plantilla <url de la plantilla>
