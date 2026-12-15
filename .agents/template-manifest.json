@@ -1,5 +1,5 @@
 {
-  "version": "17.0.1",
+  "version": "17.0.2",
   "files": {
     ".agents/instructions/01-meta-guidelines.md": "24edc4bfe183f6e4cf2ed58a080cdbec66e8a1cc",
     ".agents/instructions/02-change-workflow.md": "e65746c6b9df46115d1cc63ac35f65462056ef25",
@@ -74,7 +74,7 @@
     ".agents/skills/start/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/start/references/documents.md": "3c4c077330a9d84307b2058abb2f46a4042364e2",
     ".agents/skills/start/references/tooling.md": "1ebb840ea34f241b234b5c4305a5164533ee519d",
-    ".agents/template-version": "3e17df0287b869c3aef75c7481eb7dc8e9a43a0d",
+    ".agents/template-version": "c57cf9a9dd5bf415f23788dc33f61fe97d62f9e0",
     ".agents/tool-versions.json": "79dc80d9e0578b1f1fec5fc4b38803a8f941a51b",
     ".claude/agents/copilot-haiku.md": "8ebda9546af7781e731a7a58901203494dc8fa07",
     ".claude/agents/copilot-opus.md": "78e296bf5dea8061ed61a634b8a7e4836bc2db91",
