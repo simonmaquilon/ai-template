@@ -29,15 +29,15 @@ for (const name of agents) {
   });
 }
 
-// Each agent's effort is set apart from the tier order (13-agent-tooling.md): the standard tier runs at xhigh, the others at high.
-test('each agent declares its own effort, xhigh for the standard tier and high for the others, in both clients', () => {
+// Each agent's effort is set apart from the tier order (13-agent-tooling.md): the standard and strong tiers run at xhigh, the fast tier at high.
+test('each agent declares its own effort, xhigh for the standard and strong tiers and high for the fast tier, in both clients', () => {
   const claude = Object.fromEntries(agents.map((name) => [name, frontmatter(name).effort]));
-  assert.deepEqual(claude, { 'copilot-haiku.md': 'high', 'copilot-opus.md': 'high', 'copilot-sonnet.md': 'xhigh' });
+  assert.deepEqual(claude, { 'copilot-haiku.md': 'high', 'copilot-opus.md': 'xhigh', 'copilot-sonnet.md': 'xhigh' });
   const codexDir = join(ROOT, '.codex', 'agents');
   const codex = Object.fromEntries(readdirSync(codexDir).filter((name) => name.endsWith('.toml')).map((name) => [
     name, /^model_reasoning_effort = "(.*)"$/m.exec(readFileSync(join(codexDir, name), 'utf8'))?.[1],
   ]));
-  assert.deepEqual(codex, { 'copilot-astra.toml': 'high', 'copilot-sol.toml': 'xhigh', 'copilot-terra.toml': 'high' });
+  assert.deepEqual(codex, { 'copilot-astra.toml': 'xhigh', 'copilot-sol.toml': 'xhigh', 'copilot-terra.toml': 'high' });
 });
 
 // A delegated task acts on an authorization only as its brief quotes it (14-delegation.md, Delegating never widens authorization).
