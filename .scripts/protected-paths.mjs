@@ -29,6 +29,7 @@ const LAST = new Set(['cp', 'copy', 'copy-item', 'cpi', 'install', 'ln']);
 const IN_PLACE = new Set(['sed', 'gsed', 'perl']);
 const GIT_WRITES = new Set(['checkout', 'restore', 'rm', 'mv', 'clean']);
 const fold = process.platform === 'linux' ? (path) => path : (path) => path.toLowerCase();
+export const baseName = (name) => name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
 
 // One path relative to the root from a rule's text, or null. An Edit rule counts a leading / from the root; in the
 // sandbox it is an absolute path. Claude Code also matches a bare Edit rule below the current folder, and a deny rule of
@@ -57,15 +58,20 @@ export function protectedPaths(text, localText = null) {
   return [...new Set([...listedIn(JSON.parse(text) ?? {}), ...local].filter(Boolean))];
 }
 
-// The non-option arguments, those after -- included.
-function operands(args) {
+// The non-option arguments, those after -- included, less the word after each option that `takes` one.
+export function operands(args, takes = () => false) {
   const end = args.indexOf('--');
-  return [...(end === -1 ? args : args.slice(0, end)).filter((arg) => !arg.startsWith('-')), ...(end === -1 ? [] : args.slice(end + 1))];
+  const options = end === -1 ? args : args.slice(0, end);
+  return [...options.filter((arg, at) => !arg.startsWith('-') && !takes(options[at - 1] ?? '')), ...(end === -1 ? [] : args.slice(end + 1))];
 }
 
+// Whether an option names the folder cp and its kin put their files in: -t, alone or last in a group such as -rt,
+// --target-directory, or -Destination.
+export const namesTarget = (arg) => /^(?:-[A-Za-z]*t|--target-directory)$/.test(arg) || /^-dest(?:ination)?$/i.test(arg);
+
 // Where cp and its kin put their files: the -t, --target-directory, or -Destination value, else the last operand.
-function destination(args) {
-  const at = args.findIndex((arg) => /^(?:-t|--target-directory)$/.test(arg) || /^-dest(?:ination)?$/i.test(arg));
+export function destination(args) {
+  const at = args.findIndex(namesTarget);
   const inline = args.find((arg) => arg.startsWith('--target-directory='));
   return [inline?.slice(19) ?? (at === -1 ? operands(args).at(-1) : args[at + 1])];
 }
@@ -85,7 +91,7 @@ function gitWrites(args, dir, folder) {
 
 // The words a command takes as files it writes, besides its redirection targets.
 function written(name, args) {
-  const base = name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
+  const base = baseName(name);
   if (ALL.has(base)) return operands(args);
   if (LAST.has(base)) return destination(args);
   const inPlace = args.some((arg) => /^-[A-Za-z]*i/.test(arg) || arg === '--in-place' || arg.startsWith('--in-place='));

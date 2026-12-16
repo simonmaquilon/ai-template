@@ -3,7 +3,8 @@
 // New-TemporaryFile creates, read with shell-commands.mjs. A target counts when it starts with a temporary-folder
 // variable ($TMPDIR, $TMP, $TEMP, their ${...}, $env: and %...% forms) or when, written without variables, isTemp
 // judges it in one. With gitBash, a word of a POSIX reading is first read as Git Bash runs it on Windows. It reads
-// only the command's text, not the scripts or programs it runs; the sandbox confines the rest.
+// only the command's text, not the scripts or programs it runs; the sandbox confines the rest. shellWrites, for the
+// template seal's guard, names the files a command writes wherever they are and never judges a temporary folder.
 
 import { tmpdir } from 'node:os';
 import { isAbsolute, posix, sep } from 'node:path';
@@ -57,14 +58,14 @@ function created(words, temp) {
   return MKTEMP.test(name ?? '') && temp(mktempPlace(args, tmpdir)) ? [name, ...args].join(' ') : null;
 }
 
-// The paths a command names as written, the targets of > and >> and the files tee or Tee-Object writes, in every
-// reading; `readings` is as for shellTempWrite.
-export function shellWrites(script, { readings }) {
+// The paths a command names as written, in every reading: the targets of > and >>, the files tee or Tee-Object writes,
+// and what createdBy(name, args) says another command creates; `readings` is as for shellTempWrite.
+export function shellWrites(script, { readings, createdBy }) {
   const written = [];
   for (const powershell of Array.isArray(script) ? [] : readings) {
     for (const { words, targets } of commands(String(script), { powershell })) {
       const [name, ...args] = words.slice(words.findIndex((word) => !ASSIGNMENT.test(word)));
-      written.push(...targets, ...(TEE.test(name ?? '') ? args.filter((arg) => !arg.startsWith('-')) : []));
+      written.push(...targets, ...(TEE.test(name ?? '') ? args.filter((arg) => !arg.startsWith('-')) : createdBy(name ?? '', args)));
     }
   }
   return written;

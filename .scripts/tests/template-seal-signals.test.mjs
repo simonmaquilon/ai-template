@@ -102,6 +102,42 @@ test('shell redirections and tee into the marker or the exceptions list ask in C
     const mounted = `/${list[0].toLowerCase()}${list.slice(2).replaceAll('\\', '/')}`;
     assert.equal(guard(repo, 'claude', bash(`echo {} > ${mounted}`))?.[0], 'ask', mounted);
   }
-  for (const command of ['touch .temp/template-adoption', 'echo hi > .temp/notes.txt']) assert.equal(guard(repo, 'claude', bash(command)), null, command);
+  assert.equal(guard(repo, 'claude', bash('echo hi > .temp/notes.txt')), null);
   assert.equal(exists(repo, MARKER), false);
+});
+
+const CREATORS = [
+  'touch .temp/template-adoption', 'touch ./.temp/template-adoption', 'mkdir -p .temp && touch .temp/template-adoption',
+  'cp /dev/null .temp/template-adoption', 'cp /dev/null ./.temp/template-adoption', 'mv x .temp/template-adoption',
+  'ln -s x .temp/template-adoption', 'install /dev/null .temp/template-adoption',
+];
+for (const command of CREATORS) {
+  test(`"${command}" creating the marker asks in Claude Code and is denied in Codex, as a redirection does`, (t) => {
+    const repo = derived(t);
+    const [decision, reason] = guard(repo, 'claude', bash(command)) ?? [];
+    assert.equal(decision, 'ask');
+    assert.match(reason, /^01-meta-guidelines\.md: .*template seal.*the user/);
+    assert.equal(guard(repo, 'codex', bash(command))?.[0], 'deny');
+    assert.equal(exists(repo, MARKER), false);
+  });
+}
+
+test('another touched file, a read of the marker, and a manifest that was never committed stay unguarded', (t) => {
+  const repo = derived(t);
+  for (const command of ['touch .temp/otro.txt', 'touch .temp/template-adoption.txt', 'cat .temp/template-adoption', 'test -f .temp/template-adoption']) {
+    for (const client of ['claude', 'codex']) assert.equal(guard(repo, client, bash(command)), null, `${client}: ${command}`);
+  }
+  repo.git('rm', '-q', '--cached', '--', MANIFEST);
+  repo.git('commit', '-q', '-m', 'manifest left unstaged');
+  for (const client of ['claude', 'codex']) assert.equal(guard(repo, client, bash('touch .temp/template-adoption')), null, client);
+});
+
+test('a copy or a move that reads the marker or writes another file, and a copy of the marker without a committed manifest, stay unguarded', (t) => {
+  const repo = derived(t);
+  for (const command of ['cp .temp/template-adoption .temp/copia', 'cp a .temp/otro.txt', 'mv .temp/a .temp/b']) {
+    for (const client of ['claude', 'codex']) assert.equal(guard(repo, client, bash(command)), null, `${client}: ${command}`);
+  }
+  repo.git('rm', '-q', '--cached', '--', MANIFEST);
+  repo.git('commit', '-q', '-m', 'manifest left unstaged');
+  for (const client of ['claude', 'codex']) assert.equal(guard(repo, client, bash('cp /dev/null .temp/template-adoption')), null, client);
 });
