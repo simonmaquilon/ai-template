@@ -74,14 +74,21 @@ export function sealState() {
   return { mode: 'active', manifest: committed, exceptions: exceptions.paths, sealed: sealedPairs(committed, exceptions.paths, committedId) };
 }
 
+// The committed manifest the guard follows, or null where the seal never applies: a template checkout, or no committed
+// manifest. Neither depends on the path written, so git is asked once for the life of the hook, which guards many paths.
+let guarded;
+function guardedManifest() {
+  if (guarded === undefined) guarded = isTemplateCheckout() ? null : reference().manifest;
+  return guarded;
+}
+
 // What the seal guards against a write at a path relative to the root of a derived project: 'sealed' for a sealed
 // file outside an adoption; for the exceptions list, the adoption marker, and the template CI files that mark a template
 // checkout, which pause, narrow, or turn off the seal, 'control',
 // or 'control-adopting' during an adoption; or null. Where the file system ignores letter case, so does the match. An
 // unreadable exceptions list excepts nothing.
 export function sealGuard(written) {
-  if (isTemplateCheckout()) return null;
-  const { manifest } = reference();
+  const manifest = guardedManifest();
   if (!manifest) return null;
   const fold = foldsCase() ? (text) => text.toLowerCase() : (text) => text;
   const same = (path) => fold(path) === fold(written);

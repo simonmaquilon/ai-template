@@ -9,10 +9,25 @@
 // restore, rm, mv and clean, and the PowerShell cmdlets that write take. A word counts when it leads to a protected
 // path from the folder the command runs in, followed through an initial cd and the links that exist; $PWD and
 // $CLAUDE_PROJECT_DIR at its start stand for that folder and the root, and a glob or another variable counts through
-// the folder written before it. Reading a protected path, naming a parent folder of one, and what a program writes by
-// itself are not seen. It reads only the command's text.
+// the folder written before it. The value of an option a command only reads, as in touch -r or Set-Content -Value, is no
+// write, and the options of a POSIX command are those before its first operand, as BSD and macOS read them
+// (shell-option-values.mjs). A path that cp, mv, install, ln, or an in-place sed writes counts in either that reading or
+// GNU's, with its options at any position. Of cp, install, ln, and mv, the folder of -t, glued to it or not, or of
+// --target-directory is the GNU destination, every operand a source, only read by cp, install, and ln, and written by mv,
+// which removes it. BSD has no -t and ends its options at the first operand, the first word that is no option and no value of the
+// options of its command, the table of shell-option-values.mjs: install takes -B, -D, -f, -g, -h, -l, -M, -m, -N, -o, and
+// -T; the table also lists, out of caution, ln -m, -o, -g, -S, cp and mv -m, -o, -g, and all --mode, --owner, --group, --suffix. A target
+// option before it leaves no destination, unless the option before it takes a value and has none yet, which takes the
+// target word itself; one after it is a file. Then the last word is the BSD destination, and both readings count, so
+// install -D -t out x and install -Dm 644 -t out x count x; without one the destination is the last operand, or, in the
+// BSD reading, the last word. In the PowerShell reading cp is Copy-Item, whose parameters are whole words and no groups
+// of flags, and only -Dest, -Destination, or either with :folder, in any case, names its folder, and, as it is the alias
+// only on Windows, the program of the system too, so the cmdlet, GNU, and BSD readings count together. A cd - leaves the
+// folder unknown, as the one it goes back to is not in the command. Reading a protected path, naming a parent folder of
+// one, and what a program writes by itself are not seen. It reads only the command's text.
 
 import { isAbsolute, join, posix, resolve, sep } from 'node:path';
+import { commandOperands, destinations, operands, sedFiles } from './shell-option-values.mjs';
 import { GIT, gitSubcommand, walk } from './staging-reader.mjs';
 import { realTarget } from './write-scope.mjs';
 import { fromGitBash } from './write-scope-shell.mjs';
@@ -25,8 +40,9 @@ const CD = /^(?:cd|chdir|pushd|set-location|push-location|sl)$/;
 const ALL = new Set(['rm', 'unlink', 'rmdir', 'shred', 'mv', 'touch', 'mkdir', 'truncate', 'chmod', 'chown', 'chgrp', 'tee', 'tee-object',
   'remove-item', 'ri', 'del', 'erase', 'rd', 'move-item', 'mi', 'move', 'set-content', 'sc', 'add-content', 'ac', 'out-file',
   'clear-content', 'clc', 'new-item', 'ni', 'rename-item', 'rni', 'ren']);
-const LAST = new Set(['cp', 'copy', 'copy-item', 'cpi', 'install', 'ln']);
-const IN_PLACE = new Set(['sed', 'gsed', 'perl']);
+const LAST = new Set(['cp', 'install', 'ln']);
+const COPY_CMDLETS = new Set(['copy', 'copy-item', 'cpi']);
+const SED = new Set(['sed', 'gsed']);
 const GIT_WRITES = new Set(['checkout', 'restore', 'rm', 'mv', 'clean']);
 const fold = process.platform === 'linux' ? (path) => path : (path) => path.toLowerCase();
 export const baseName = (name) => name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
@@ -58,24 +74,6 @@ export function protectedPaths(text, localText = null) {
   return [...new Set([...listedIn(JSON.parse(text) ?? {}), ...local].filter(Boolean))];
 }
 
-// The non-option arguments, those after -- included, less the word after each option that `takes` one.
-export function operands(args, takes = () => false) {
-  const end = args.indexOf('--');
-  const options = end === -1 ? args : args.slice(0, end);
-  return [...options.filter((arg, at) => !arg.startsWith('-') && !takes(options[at - 1] ?? '')), ...(end === -1 ? [] : args.slice(end + 1))];
-}
-
-// Whether an option names the folder cp and its kin put their files in: -t, alone or last in a group such as -rt,
-// --target-directory, or -Destination.
-export const namesTarget = (arg) => /^(?:-[A-Za-z]*t|--target-directory)$/.test(arg) || /^-dest(?:ination)?$/i.test(arg);
-
-// Where cp and its kin put their files: the -t, --target-directory, or -Destination value, else the last operand.
-export function destination(args) {
-  const at = args.findIndex(namesTarget);
-  const inline = args.find((arg) => arg.startsWith('--target-directory='));
-  return [inline?.slice(19) ?? (at === -1 ? operands(args).at(-1) : args[at + 1])];
-}
-
 // What git checkout, restore, rm, mv, or clean names, and the folder -C moves to, as { dir, words }. It names nothing
 // that leaves the work tree alone: restore --staged, rm --cached, and a dry run. folder(path, from) is the folder a
 // path names from another, or null.
@@ -89,13 +87,15 @@ function gitWrites(args, dir, folder) {
   return { dir: moved, words: GIT_WRITES.has(sub) && !idle ? operands(rest) : [] };
 }
 
-// The words a command takes as files it writes, besides its redirection targets.
-function written(name, args) {
+// The words a command takes as files it writes, besides its redirection targets; mv's -t folder is read as cp's.
+function written(name, args, powershell) {
   const base = baseName(name);
-  if (ALL.has(base)) return operands(args);
-  if (LAST.has(base)) return destination(args);
+  if (ALL.has(base)) return [...commandOperands(base, args), ...(base === 'mv' ? written('cp', args, powershell) : [])];
+  const copy = COPY_CMDLETS.has(base);
+  if (LAST.has(base) || copy) return (powershell && base === 'cp' ? [false, true] : [copy]).flatMap((cmdlet) => destinations(args, cmdlet, base));
+  if (SED.has(base)) return sedFiles(args);
   const inPlace = args.some((arg) => /^-[A-Za-z]*i/.test(arg) || arg === '--in-place' || arg.startsWith('--in-place='));
-  return IN_PLACE.has(base) && inPlace ? operands(args) : [];
+  return base === 'perl' && inPlace ? commandOperands(base, args) : [];
 }
 
 // The first protected path a command writes, as listed, or null. `readings` lists the PowerShell readings to try, true
@@ -125,9 +125,10 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
   const inside = (path, place) => path === place || path.startsWith(place + sep);
   const visit = ({ name, args, targets = [], powershell }) => {
     let from = dir;
-    let words = written(name, args);
+    let words = written(name, args, powershell);
     if (CD.test(name.toLowerCase())) {
-      dir = folder(operands(args)[0] ?? '', powershell, dir);
+      const [target = ''] = operands(args);
+      dir = target === '-' ? null : folder(target, powershell, dir);
     } else if (GIT.test(name)) {
       ({ dir: from, words } = gitWrites(args, dir, (path, base) => folder(path, powershell, base)));
     }

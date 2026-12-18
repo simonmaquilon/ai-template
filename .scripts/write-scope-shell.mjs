@@ -59,13 +59,15 @@ function created(words, temp) {
 }
 
 // The paths a command names as written, in every reading: the targets of > and >>, the files tee or Tee-Object writes,
-// and what createdBy(name, args) says another command creates; `readings` is as for shellTempWrite.
+// and what createdBy(name, args, powershell) says another command creates in that reading; `readings` is as for
+// shellTempWrite.
 export function shellWrites(script, { readings, createdBy }) {
   const written = [];
   for (const powershell of Array.isArray(script) ? [] : readings) {
     for (const { words, targets } of commands(String(script), { powershell })) {
       const [name, ...args] = words.slice(words.findIndex((word) => !ASSIGNMENT.test(word)));
-      written.push(...targets, ...(TEE.test(name ?? '') ? args.filter((arg) => !arg.startsWith('-')) : createdBy(name ?? '', args)));
+      const made = TEE.test(name ?? '') ? args.filter((arg) => !arg.startsWith('-')) : createdBy(name ?? '', args, powershell);
+      written.push(...targets, ...made);
     }
   }
   return written;

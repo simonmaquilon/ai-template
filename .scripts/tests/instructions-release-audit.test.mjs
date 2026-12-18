@@ -1,5 +1,6 @@
-// The consistency audit that precedes a release of the maintained template: two rules of 12-version-control.md that name no
-// other module and no tool, and the publishing document that describes the procedure.
+// The consistency audit that precedes a release of the maintained template, and the review that precedes a commit: the rules
+// of 12-version-control.md that govern them, which name no other module and no tool, and the publishing document that
+// describes the procedure.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ const brief = [
   'Comprueba que todos los componentes estén correctamente articulados, sincronizados y alineados bajo criterios comunes, respetando sus responsabilidades específicas.',
   'El objetivo es una plantilla limpia, consistente, coherente y mantenible, completamente preparada para el desarrollo de software, sin conflictos entre instrucciones, divergencias de implementación ni comportamientos inesperados.',
   'Comprueba además el nivel de la versión que te propone quien prepara la release: para cada cambio desde la última release, indica con su razón si obliga a un proyecto derivado a migrar algo, si añade algo compatible o si no hace ninguna de las dos cosas, y confirma que la versión propuesta toma el nivel más alto de esos cambios, según `12-version-control.md`.',
+  'Separa tu veredicto en dos grupos. Bloqueantes: cada hallazgo que, en un proyecto derivado que adopta o usa la versión, haga fallar un paso o una comprobación, provoque un rechazo, pida confirmación sin motivo o exija un paso que `.readme/96-template-adoption.md` no da, aunque sea anterior a los cambios de la release o quede fuera de su alcance; ese documento es la referencia de lo que el proyecto derivado debe poder hacer, y no cuenta una protección deliberada que la plantilla documenta, como el sandbox que impide escribir en `.scripts/` y exige restaurar con la aprobación del usuario. Notas: todas las demás observaciones.',
 ];
 
 test('a rule has an agent in a clean context that wrote none of the release changes audit the template read-only before the version is raised', () => {
@@ -52,6 +54,33 @@ test('a separate rule forbids publishing with a confirmed finding unresolved unl
   assert.ok(rule && extra.length === 0);
 });
 
+test('a rule has the audit findings that fail a step in a derived project block the release, except a deliberate protection the template documents, and the authorization of the rule above does not lift the block', () => {
+  const [rule, ...extra] = find(/maintained template/, /blocks the release/, /derived project/);
+  assert.ok(rule && extra.length === 0);
+  assert.match(rule, /requires a step the template-adoption `\.readme\/` document does not give blocks the release/);
+  assert.match(rule, /whether it predates the release's changes or lies outside their scope, except a deliberate protection the template documents, and is fixed before publishing, which the authorization of the rule above does not lift;/);
+  assert.doesNotMatch(rule, /no authorization lifts/);
+  assert.match(rule, /apart from the other observations, which stay notes, and a confirmed note follows the rule above/);
+  const all = rules(module12);
+  assert.equal(all.indexOf(rule), all.findIndex((line) => /never publish a release with a confirmed finding/.test(line)) + 1);
+});
+
+test('a rule has the session, or an agent able to delegate, launch the review before the commit it makes or delegates, once per staged line while it stays unchanged', () => {
+  const [rule, ...extra] = find(/^- Before committing, or delegating the commit of, changes an agent made/);
+  assert.ok(rule && extra.length === 0);
+  assert.match(rule, /have the session, or an agent able to delegate, launch an agent that wrote none of them to compare the staged lines read-only with the user's request, the specification, and the repository's rules/);
+  assert.match(rule, /list every changed line that none of them requires; revert each of the change's own lines and rerun the checks, or ask the user about it before committing/);
+  assert.match(rule, /and when the client offers no subagents, report the missing review as a validation gap/);
+  assert.match(rule, /one review serves every commit made from the lines it covered while they stay unchanged, and lines changed after it, for example by reverting lines, are reviewed again\.$/);
+  assert.doesNotMatch(rule, /exact|each staged set|once staged/);
+});
+
+test('a rule has an agent given the commit of agent-made changes that cannot launch the review stop, committing nothing, unless a review covered every line it would commit and none has changed since', () => {
+  const [rule, ...extra] = find(/^- An agent given the commit/);
+  assert.ok(rule && extra.length === 0);
+  assert.equal(rule, '- An agent given the commit of changes an agent made that cannot launch the review stops and reports, committing nothing, unless a review covered every line it would commit and none of them has changed since, except where the client offers no subagents and the line above has it report the missing review as a validation gap.');
+});
+
 test('neither audit rule cites another module or names a tool, and the module stays within its limit', () => {
   for (const line of find(/audit/)) assert.doesNotMatch(line, /\d\d-[\w-]+\.md|\.mjs|`[^`]* [^`]*`|\bnode\b|\bgh\b|\bgit\b/);
   assert.ok(Buffer.byteLength(module12) <= 6 * 1024);
@@ -68,6 +97,14 @@ test('the publishing document describes the audit and says that no script checks
   assert.match(section, /ningún script ni hook/i);
   assert.match(section, /toda la plantilla y su configuración/);
   assert.match(section, /se resuelven en el cambio de la versión antes de publicar/);
+});
+
+test('the publishing document makes the findings that fail a derived project block the release, with the authorization of the previous rule not lifting it, and leaves the other confirmed findings to the general rule', () => {
+  const [, paragraph] = publishing().split('\n\n');
+  assert.match(paragraph, /También bloquea la release todo hallazgo que, en un proyecto derivado que adopta o usa la versión, hace fallar un paso o una comprobación, provoca un rechazo, pide confirmación sin motivo o exige un paso que \[Adopción de versiones de la plantilla\]\(96-template-adoption\.md\) no da/);
+  assert.match(paragraph, /y se corrige antes de publicar, sin que lo levante la autorización de la regla anterior; no cuenta una protección deliberada que la plantilla documenta, como el sandbox/);
+  assert.match(paragraph, /que son notas, y una nota confirmada sigue la regla anterior: no se publica con ella sin resolver, salvo autorización explícita del usuario\./);
+  assert.doesNotMatch(paragraph, /ese documento describe/);
 });
 
 test('the publishing document quotes the audit brief verbatim as a block quote under its label', () => {
