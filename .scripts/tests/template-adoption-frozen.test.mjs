@@ -22,6 +22,7 @@ const FROZEN = {
   '16.0.0': 'c57ffc6b8194bae52c84f59749049699143fd87e5fabf31124ac65ce36419483',
   '17.0.0': '08f153357b2954aa521e615384640fe487bbe7729eb23caa262f6bf2af54eeba',
   '17.0.4': '374b14a5e14f41bba2bac4c01b315a87f1332c5352102f6658542623a0d481eb',
+  '18.0.0': 'b5fa2bdb0dd187f13774d0b60086414ca656120fc541bab6aa2182eca62912c1',
 };
 
 const sha256 = (text) => createHash('sha256').update(text).digest('hex');
