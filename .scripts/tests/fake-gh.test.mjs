@@ -3,7 +3,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import test from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { ROOT, WINDOWS, run } from './support.mjs';
+import { HOST_WINDOWS, ROOT, run } from './support.mjs';
 import { fakeGh, withEnv } from './fake-gh.mjs';
 
 // The directory that comes first on PATH under the variables a fakeGh gives, where its gh executable lives.
@@ -13,7 +13,7 @@ test('every fakeGh of a process puts the same single gh executable first on PATH
   const first = fakeGh(t, { runs: [] });
   const second = fakeGh(t, { runs: [] });
   assert.equal(binOf(first.vars), binOf(second.vars));
-  assert.deepEqual(readdirSync(binOf(first.vars)), [WINDOWS ? 'gh.exe' : 'gh']);
+  assert.deepEqual(readdirSync(binOf(first.vars)), [HOST_WINDOWS ? 'gh.exe' : 'gh']);
 });
 
 test('each fakeGh answers and records its own calls although they share the executable', (t) => {

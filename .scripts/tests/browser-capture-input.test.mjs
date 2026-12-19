@@ -75,7 +75,7 @@ test('capture refuses a values file that holds anything but its three keys or ra
   assert.ok(!result.stderr.includes('kkk'), 'a key of the file is not repeated');
 });
 
-test('capture refuses a values file or a folder that is a symbolic link', { skip: WINDOWS }, (t) => {
+test('capture refuses a values file or a folder that is a symbolic link', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const capture = captureFixture(t);
   writeFileSync(join(capture.dir, 'elsewhere.json'), '{"minTarget":24}');
   symlinkSync(join(capture.dir, 'elsewhere.json'), join(capture.dir, VALUES));

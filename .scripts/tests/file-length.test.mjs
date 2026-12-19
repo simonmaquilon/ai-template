@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, symlinkSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { WINDOWS, hookFor, makeRepo, numbered, runClientHook } from './support.mjs';
+import { HOST_WINDOWS, WINDOWS, hookFor, makeRepo, numbered, runClientHook } from './support.mjs';
 
 const check = (repo) => repo.script('check-file-length.mjs');
 
@@ -117,7 +117,7 @@ for (const client of ['claude', 'codex']) {
     assert.equal(runClientHook(client, edit, repo, { input: absolute }).status, 2);
     const patch = { cwd, tool_input: { command: '*** Begin Patch\n*** Add File: deep.go\n*** End Patch' } };
     assert.equal(runClientHook(client, edit, repo, { cwd, input: patch }).status, 2);
-    if (WINDOWS) {
+    if (HOST_WINDOWS) {
       const backslash = { tool_input: { file_path: 'sub\\deep.go' } };
       assert.equal(runClientHook(client, edit, repo, { input: backslash }).status, 2);
     }

@@ -4,7 +4,7 @@ import test from 'node:test';
 import { toPosix } from '../hook-support.mjs';
 import { commands } from '../shell-commands.mjs';
 import { fromGitBash } from '../write-scope-shell.mjs';
-import { WINDOWS } from './support.mjs';
+import { HOST_WINDOWS } from './support.mjs';
 import { assertDenied, assertSilent, scope } from './write-scope-fixture.mjs';
 
 const MATCHERS = { claude: 'Bash|PowerShell|Monitor', codex: 'Bash' };
@@ -36,9 +36,9 @@ for (const client of ['claude', 'codex']) {
     const denied = ['echo hi > "$TMPDIR/x.txt"', 'echo hi >> ${TMPDIR}/x.txt', `printf x > ${inBash(tmp, 'x.txt')}`,
       'cat <<EOF > $TMP/notes.md\nbody\nEOF', `make 2>&1 | tee -a ${inBash(tmp, 'log.txt')}`, 'd=$(mktemp -d)', 'mktemp',
       'mktemp -t probe', 'mktemp -p "$TMPDIR" x.XXXX', 'mktemp --tmpdir x.XXXX', 'make &> $TEMP/build.log'];
-    if (!WINDOWS) denied.push('echo hi > /tmp/write-scope-probe.txt', 'mktemp /var/tmp/x.XXXX');
+    if (!HOST_WINDOWS) denied.push('echo hi > /tmp/write-scope-probe.txt', 'mktemp /var/tmp/x.XXXX');
     // Claude Code runs Bash commands in Git Bash on Windows, which mounts the temporary folder at /tmp and each drive.
-    if (WINDOWS && client === 'claude') {
+    if (HOST_WINDOWS && client === 'claude') {
       denied.push('echo hi > /tmp/write-scope-probe.txt', 'mktemp /tmp/x.XXXX', `printf x > ${gitBash(tmp)}/x.txt`, 'echo hi > /TMP/x.txt',
         'echo a > /q/no-such-drive.txt; echo b > /tmp/x.txt');
     }
@@ -53,7 +53,7 @@ for (const client of ['claude', 'codex']) {
       assertSilent(fire(client, MATCHERS[client], bash(command)), command);
     }
     assertSilent(fire(client, MATCHERS[client], { tool_name: 'Bash', tool_input: {} }), 'no command');
-    if (WINDOWS && client === 'codex') assertSilent(fire(client, MATCHERS[client], bash('echo hi > /tmp/x.txt')), 'no Git Bash');
+    if (HOST_WINDOWS && client === 'codex') assertSilent(fire(client, MATCHERS[client], bash('echo hi > /tmp/x.txt')), 'no Git Bash');
   });
 }
 
@@ -64,5 +64,5 @@ test('claude: PowerShell redirections and Tee-Object into a temporary folder are
     assertDenied(fire('claude', MATCHERS.claude, ps(command)), command);
   }
   assertSilent(fire('claude', MATCHERS.claude, ps('Get-Date > .temp\\x.txt')), 'inside');
-  if (WINDOWS) assertSilent(fire('claude', MATCHERS.claude, ps('Get-Date > /tmp/x.txt')), 'PowerShell mounts no /tmp');
+  if (HOST_WINDOWS) assertSilent(fire('claude', MATCHERS.claude, ps('Get-Date > /tmp/x.txt')), 'PowerShell mounts no /tmp');
 });

@@ -8,7 +8,10 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const WINDOWS = process.platform === 'win32';
+// The operating system itself, and the platform the tests act as: run-checks.mjs also runs the hook tests with
+// simulate-windows.mjs preloaded, which marks only that process, so no process a test starts sees the mark.
+export const HOST_WINDOWS = process.platform === 'win32';
+export const WINDOWS = HOST_WINDOWS || globalThis[Symbol.for('ai-template.simulatedWindows')] === true;
 
 // Every process the tests start inherits this: git started under .temp/ stops
 // looking for a repository there instead of reaching this one.
@@ -101,18 +104,23 @@ export function hookFor(client, event, scriptName) {
   return hook;
 }
 
+// How Codex starts a hook: its commandWindows form through cmd.exe /C on Windows and its command through a POSIX shell
+// elsewhere. A simulated Windows runs the commandWindows form in that shell, which checks its logic, not cmd.exe's quoting.
+export function codexCommand(hook) {
+  const command = WINDOWS ? hook.commandWindows ?? hook.command : hook.command;
+  if (!HOST_WINDOWS) return { file: '/bin/sh', args: ['-c', command], options: {} };
+  return { file: process.env.ComSpec ?? 'cmd.exe', args: ['/C', `"${command}"`], options: { windowsVerbatimArguments: true } };
+}
+
 // Claude Code spawns the exec form directly with the project directory
-// substituted; Codex hands the command to cmd.exe /C on Windows and to a POSIX
-// shell elsewhere, running it in the turn's working directory.
+// substituted; Codex hands the command to the shell codexCommand names,
+// running it in the turn's working directory.
 export function runClientHook(client, hook, repo, { cwd = repo.dir, input = {} } = {}) {
   const stdin = JSON.stringify(input);
   if (client === 'claude') {
     const args = hook.args.map((arg) => arg.replace('${CLAUDE_PROJECT_DIR}', repo.dir));
     return run(hook.command, args, { cwd, input: stdin });
   }
-  if (WINDOWS) {
-    const command = hook.commandWindows ?? hook.command;
-    return run(process.env.ComSpec ?? 'cmd.exe', ['/C', `"${command}"`], { cwd, input: stdin, windowsVerbatimArguments: true });
-  }
-  return run('/bin/sh', ['-c', hook.command], { cwd, input: stdin });
+  const { file, args, options } = codexCommand(hook);
+  return run(file, args, { cwd, input: stdin, ...options });
 }

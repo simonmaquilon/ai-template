@@ -85,7 +85,7 @@ test('--add records a new package with its hold, and a refresh behind a proxy va
   assert.deepEqual([cli.file().extra.hold, cli.file().extra.holdReason, cli.file().extra.provenanceException], ['1', 'major 1', 'publishes none']);
 });
 
-test('--refresh cannot write a file the sandbox protects, says so, and still exits 1', { skip: unprotected }, (t) => {
+test('--refresh cannot write a file the sandbox protects, says so, and still exits 1', { skip: unprotected && 'permissions mean nothing on Windows, and the superuser writes anywhere' }, (t) => {
   const cli = fixture(t, { tool: entry({ provenanceException: 'publishes none' }) });
   chmodSync(join(cli.dir, '.agents', 'tool-versions.json'), 0o444);
   const result = cli(['--refresh']);

@@ -5,7 +5,7 @@
 
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
-import { ROOT, WINDOWS } from './support.mjs';
+import { HOST_WINDOWS, ROOT } from './support.mjs';
 
 const PRELOAD = `const fs = require('node:fs');
 const path = require('node:path');
@@ -30,8 +30,8 @@ function ghBin() {
   if (sharedBin) return sharedBin;
   const bin = mkdtempSync(join(ROOT, '.temp', 'gh-bin-'));
   process.on('exit', () => rmSync(bin, { recursive: true, force: true, maxRetries: 5 }));
-  const exe = join(bin, WINDOWS ? 'gh.exe' : 'gh');
-  if (WINDOWS) copyFileSync(process.execPath, exe);
+  const exe = join(bin, HOST_WINDOWS ? 'gh.exe' : 'gh');
+  if (HOST_WINDOWS) copyFileSync(process.execPath, exe);
   else symlinkSync(process.execPath, exe);
   return (sharedBin = bin);
 }

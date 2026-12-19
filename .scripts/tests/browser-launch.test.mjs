@@ -8,7 +8,7 @@ import { WINDOWS } from './support.mjs';
 // Permissions mean nothing on Windows, and the superuser writes anywhere.
 const unprotected = WINDOWS || process.getuid?.() === 0;
 
-test('browser stops before installing when it cannot write its per-user cache', { skip: unprotected }, (t) => {
+test('browser stops before installing when it cannot write its per-user cache', { skip: unprotected && 'permissions mean nothing on Windows, and the superuser writes anywhere' }, (t) => {
   const browser = fixture(t);
   const home = join(browser.dir, 'home');
   mkdirSync(home);

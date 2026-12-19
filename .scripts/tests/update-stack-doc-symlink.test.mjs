@@ -33,7 +33,7 @@ await import('../.scripts/update-stack-doc.mjs');
   return run(process.execPath, ['.temp/swap.mjs', '--hook'], { cwd: repo.dir, input: INPUT });
 }
 
-test('a stack document that is a link is not written through', { skip: WINDOWS }, (t) => {
+test('a stack document that is a link is not written through', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = fixture(t);
   const before = repo.stack();
   repo.write('victim.txt', before);
@@ -43,7 +43,7 @@ test('a stack document that is a link is not written through', { skip: WINDOWS }
   assert.equal(readFileSync(join(repo.dir, 'victim.txt'), 'utf8'), before);
 });
 
-test('a stack document swapped for a link after the check is not read or written through', { skip: WINDOWS }, (t) => {
+test('a stack document swapped for a link after the check is not read or written through', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = fixture(t);
   const before = repo.stack();
   repo.write('victim.txt', before);
@@ -52,7 +52,7 @@ test('a stack document swapped for a link after the check is not read or written
   assert.equal(readFileSync(join(repo.dir, 'victim.txt'), 'utf8'), before);
 });
 
-test('a stack document swapped for a link between the read and the write is not written through', { skip: WINDOWS }, (t) => {
+test('a stack document swapped for a link between the read and the write is not written through', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = fixture(t);
   const before = repo.stack();
   repo.write('victim.txt', before);
@@ -61,7 +61,7 @@ test('a stack document swapped for a link between the read and the write is not 
   assert.equal(readFileSync(join(repo.dir, 'victim.txt'), 'utf8'), before);
 });
 
-test('a .docs folder that is a link to another folder leaves that folder untouched', { skip: WINDOWS }, (t) => {
+test('a .docs folder that is a link to another folder leaves that folder untouched', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = fixture(t);
   const before = repo.stack();
   renameSync(join(repo.dir, '.docs'), join(repo.dir, 'elsewhere'));

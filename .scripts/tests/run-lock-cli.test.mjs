@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { acquire } from '../run-lock.mjs';
 import { scratch } from './scratch-fixture.mjs';
-import { WINDOWS } from './support.mjs';
+import { HOST_WINDOWS, WINDOWS } from './support.mjs';
 
 const BUSY = 75;
 const lockScratch = (t) => scratch(t, ['run-lock.mjs', 'run-lock-store.mjs', 'run-lock-reclaim.mjs', 'run-lock-command.mjs']);
@@ -83,7 +83,7 @@ test('status reads only: free and expired exit 0, busy exits 1, one line per loc
 
 // Windows ends a process on SIGTERM without running its handlers, so the forwarding cannot be observed there.
 for (const signal of ['SIGTERM', 'SIGHUP']) {
-  test(`${signal} to the wrapper reaches the child and the lock is released`, { skip: WINDOWS }, async (t) => {
+  test(`${signal} to the wrapper reaches the child and the lock is released`, { skip: WINDOWS && 'Windows has no POSIX signals to forward' }, async (t) => {
     const repo = lockScratch(t);
     const child = spawn(process.execPath, [join(repo.dir, '.scripts', 'run-lock.mjs'), 'e2e', '--', process.execPath, '-e',
       `process.on("${signal}", () => process.exit(7)); setInterval(() => {}, 1000); console.log("up")`], { cwd: repo.dir, stdio: ['ignore', 'pipe', 'inherit'] });
@@ -98,7 +98,7 @@ for (const signal of ['SIGTERM', 'SIGHUP']) {
 }
 
 // The only place where the path through cmd.exe of run-lock-command.mjs runs for real: Node refuses to start a .cmd file itself.
-test('on Windows a .cmd file runs through the wrapper with its arguments, and its exit code comes out', { skip: WINDOWS ? false : 'needs cmd.exe, which only Windows has' }, (t) => {
+test('on Windows a .cmd file runs through the wrapper with its arguments, and its exit code comes out', { skip: HOST_WINDOWS ? false : 'needs cmd.exe, which only Windows has' }, (t) => {
   const repo = lockScratch(t);
   const file = join(repo.dir, 'show args.cmd');
   writeFileSync(file, '@echo off\r\necho first=%1 second=%2 third=%3\r\nexit /b 7\r\n');

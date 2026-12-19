@@ -15,12 +15,16 @@
 // PARTIAL line, so a run with it never closes a change. Exits with status 1 when any
 // step fails, and with status 3 when the only problem is a step the environment
 // blocked, such as a sandbox that denies writes under .git or .temp, which never
-// ran and so neither passed nor failed (16-command-execution.md).
+// ran and so neither passed nor failed (16-command-execution.md). On a system other than Windows, the hook tests other
+// than the prompt-plan ones run a second time, in a step of their own that preloads .scripts/tests/simulate-windows.mjs,
+// which makes WINDOWS of .scripts/tests/support.mjs true in the process that runs them and in no process they start, so
+// that the tests that act as Windows run before the continuous integration of Windows does; the step takes the same --only
+// and the same git check as the first, and on Windows it is reported as SKIP, since that run already is Windows.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 // The checks belong to the repository holding this script, whatever directory it starts in.
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
@@ -82,8 +86,14 @@ function gitBlocked() {
 }
 const gitBlock = gitBlocked();
 
+// The preload marks only the process that runs the tests, never the ones they start; on Windows the normal step already is Windows.
+const simulated = pathToFileURL(resolve('.scripts', 'tests', 'simulate-windows.mjs')).href;
+const noHookTests = only.length && !tests.length ? 'no hook test file matches --only' : null;
+
 const steps = [
-  ['hook tests', ['--test', ...tests], (run) => run.status === 0, only.length && !tests.length ? 'no hook test file matches --only' : null, gitBlock],
+  ['hook tests', ['--test', ...tests], (run) => run.status === 0, noHookTests, gitBlock],
+  ['hook tests (simulated Windows)', ['--import', simulated, '--test', ...tests], (run) => run.status === 0,
+    process.platform === 'win32' ? 'the hook tests above already run as Windows' : noHookTests, gitBlock],
   ['prompt-plan skill tests', ['--test', ...inTests(planNames)], (run) => run.status === 0, planSkip, gitBlock],
   ['security-audit skill integrity', [join('.scripts', 'check-security-skill.mjs')], (run) => run.status === 0],
   ['documentation links', [join('.scripts', 'check-doc-links.mjs')], (run) => run.status === 0 && run.stdout.trim() === ''],

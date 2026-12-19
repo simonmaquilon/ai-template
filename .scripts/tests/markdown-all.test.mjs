@@ -31,7 +31,7 @@ test('markdown --all: lints whole every Git-listed regular file that no attribut
   }
 });
 
-test('markdown --all: skips symbolic links, tracked or not, instead of reading what they point to', { skip: WINDOWS }, (t) => {
+test('markdown --all: skips symbolic links, tracked or not, instead of reading what they point to', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = makeRepo(t);
   const outside = makeRepo(t);
   outside.write('outside.md', '* a\n');
@@ -60,7 +60,7 @@ test('markdown --all: exits 2 and checks nothing outside a repository or without
   for (const result of [noGit, noRepo]) assert.deepEqual([result.status, result.stdout, result.stderr], [2, '', UNAVAILABLE]);
 });
 
-test('markdown --all: exits 2 for a file it could not read, and 1 when it also printed a warning', { skip: WINDOWS || process.getuid?.() === 0 }, (t) => {
+test('markdown --all: exits 2 for a file it could not read, and 1 when it also printed a warning', { skip: (WINDOWS || process.getuid?.() === 0) && 'permissions mean nothing on Windows, and the superuser reads anywhere' }, (t) => {
   const repo = makeRepo(t);
   repo.write('locked.md', '# A\n');
   repo.write('locked/b.md', '# A\n');
@@ -79,7 +79,7 @@ test('markdown --all: exits 2 for a file it could not read, and 1 when it also p
   }
 });
 
-test('markdown --all: skips a tracked folder replaced by a symbolic link to a folder outside the repository', { skip: WINDOWS }, (t) => {
+test('markdown --all: skips a tracked folder replaced by a symbolic link to a folder outside the repository', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = startRepo(t, { 'd/a.md': '* a\n' });
   const outside = makeRepo(t);
   outside.write('d/a.md', '* a\n');

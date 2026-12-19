@@ -55,7 +55,7 @@ test('the turn-start pass creates nothing where .temp is a link to another folde
 });
 
 // A named pipe as the marker would block a plain open until something reads it, and the hook has no timeout.
-test('the turn-start pass returns promptly when the session marker is a named pipe', { skip: WINDOWS }, (t) => {
+test('the turn-start pass returns promptly when the session marker is a named pipe', { skip: WINDOWS && 'a named pipe needs mkfifo, which Windows lacks' }, (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo.dir, '.temp', 'check-file-length'), { recursive: true });
   if (run('mkfifo', [join(repo.dir, '.temp', 'check-file-length', 's1')]).status !== 0) return t.skip('mkfifo is unavailable');

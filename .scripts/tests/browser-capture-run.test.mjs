@@ -127,7 +127,7 @@ test('capture puts no value of the input in what it evaluates in the page', (t) 
   }
 });
 
-test('capture refuses an output folder that is a symbolic link', { skip: WINDOWS }, (t) => {
+test('capture refuses an output folder that is a symbolic link', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const capture = captureFixture(t);
   mkdirSync(join(capture.dir, OUT), { recursive: true });
   mkdirSync(join(capture.dir, 'elsewhere'));

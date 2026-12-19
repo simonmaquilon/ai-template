@@ -21,7 +21,6 @@ const brief = [
   'Comprueba que todos los componentes estén correctamente articulados, sincronizados y alineados bajo criterios comunes, respetando sus responsabilidades específicas.',
   'El objetivo es una plantilla limpia, consistente, coherente y mantenible, completamente preparada para el desarrollo de software, sin conflictos entre instrucciones, divergencias de implementación ni comportamientos inesperados.',
   'Comprueba además el nivel de la versión que te propone quien prepara la release: para cada cambio desde la última release, indica con su razón si obliga a un proyecto derivado a migrar algo, si añade algo compatible o si no hace ninguna de las dos cosas, y confirma que la versión propuesta toma el nivel más alto de esos cambios, según `12-version-control.md`.',
-  'Separa tu veredicto en dos grupos. Bloqueantes: cada hallazgo que, en un proyecto derivado que adopta o usa la versión, haga fallar un paso o una comprobación, provoque un rechazo, pida confirmación sin motivo o exija un paso que `.readme/96-template-adoption.md` no da, aunque sea anterior a los cambios de la release o quede fuera de su alcance; ese documento es la referencia de lo que el proyecto derivado debe poder hacer, y no cuenta una protección deliberada que la plantilla documenta, como el sandbox que impide escribir en `.scripts/` y exige restaurar con la aprobación del usuario. Notas: todas las demás observaciones.',
 ];
 
 test('a rule has an agent in a clean context that wrote none of the release changes audit the template read-only before the version is raised', () => {
@@ -55,12 +54,12 @@ test('a separate rule forbids publishing with a confirmed finding unresolved unl
 });
 
 test('a rule has the audit findings that fail a step in a derived project block the release, except a deliberate protection the template documents, and the authorization of the rule above does not lift the block', () => {
+  // What the verdict does with the other findings, correctable or note, is covered by instructions-release-audit-correctable.test.mjs.
   const [rule, ...extra] = find(/maintained template/, /blocks the release/, /derived project/);
   assert.ok(rule && extra.length === 0);
   assert.match(rule, /requires a step the template-adoption `\.readme\/` document does not give blocks the release/);
   assert.match(rule, /whether it predates the release's changes or lies outside their scope, except a deliberate protection the template documents, and is fixed before publishing, which the authorization of the rule above does not lift;/);
   assert.doesNotMatch(rule, /no authorization lifts/);
-  assert.match(rule, /apart from the other observations, which stay notes, and a confirmed note follows the rule above/);
   const all = rules(module12);
   assert.equal(all.indexOf(rule), all.findIndex((line) => /never publish a release with a confirmed finding/.test(line)) + 1);
 });
@@ -99,11 +98,10 @@ test('the publishing document describes the audit and says that no script checks
   assert.match(section, /se resuelven en el cambio de la versión antes de publicar/);
 });
 
-test('the publishing document makes the findings that fail a derived project block the release, with the authorization of the previous rule not lifting it, and leaves the other confirmed findings to the general rule', () => {
+test('the publishing document makes the findings that fail a derived project block the release, with the authorization of the previous rule not lifting it', () => {
   const [, paragraph] = publishing().split('\n\n');
   assert.match(paragraph, /También bloquea la release todo hallazgo que, en un proyecto derivado que adopta o usa la versión, hace fallar un paso o una comprobación, provoca un rechazo, pide confirmación sin motivo o exige un paso que \[Adopción de versiones de la plantilla\]\(96-template-adoption\.md\) no da/);
   assert.match(paragraph, /y se corrige antes de publicar, sin que lo levante la autorización de la regla anterior; no cuenta una protección deliberada que la plantilla documenta, como el sandbox/);
-  assert.match(paragraph, /que son notas, y una nota confirmada sigue la regla anterior: no se publica con ella sin resolver, salvo autorización explícita del usuario\./);
   assert.doesNotMatch(paragraph, /ese documento describe/);
 });
 

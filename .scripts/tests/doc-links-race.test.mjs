@@ -70,7 +70,7 @@ for (const call of ['statSync', 'readdirSync']) {
 }
 
 // README.md is a file, so the real stat of a path below it fails with ENOTDIR. Windows may report ENOENT instead.
-test('the link hook still fails when the real stat reports a path below a file', { skip: WINDOWS }, (t) => {
+test('the link hook still fails when the real stat reports a path below a file', { skip: WINDOWS && 'Windows may report ENOENT where POSIX reports ENOTDIR' }, (t) => {
   const repo = makeDocsRepo(t);
   const result = runWithRace(repo, 'statSync', '.readme/vanishing', null, 'README.md/child');
   assert.notEqual(result.status, 0);

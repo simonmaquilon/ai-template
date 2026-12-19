@@ -11,7 +11,7 @@ const lint = (repo, ...args) => run(process.execPath, [join(repo.dir, '.scripts'
 // DEL, a C1 control (8-bit CSI), a line separator and two direction controls are valid in a file name on every system.
 const ODD = `a\u007fb\u009bc\u2028d${String.fromCodePoint(0x202e)}${String.fromCodePoint(0x2066)}e.md`;
 
-test('markdown manual mode: a file name with a line break cannot split a stdout or stderr report line', { skip: WINDOWS }, (t) => {
+test('markdown manual mode: a file name with a line break cannot split a stdout or stderr report line', { skip: WINDOWS && 'a Windows file system refuses a file name with a line break' }, (t) => {
   const repo = makeRepo(t);
   repo.write(NAME, '# A\n\n* a\n* b\n');
   const warned = lint(repo, NAME);
@@ -21,7 +21,7 @@ test('markdown manual mode: a file name with a line break cannot split a stdout 
   assert.deepEqual([missing.status, missing.stdout, missing.stderr], [2, '', 'gone\\nname.md: not checked; ENOENT\n']);
 });
 
-test('markdown --all: a Git-listed file name with a line break cannot split a stdout report line', { skip: WINDOWS }, (t) => {
+test('markdown --all: a Git-listed file name with a line break cannot split a stdout report line', { skip: WINDOWS && 'a Windows file system refuses a file name with a line break' }, (t) => {
   const repo = makeRepo(t);
   repo.write(NAME, '# A\n\n* a\n');
   const result = lint(repo, '--all');

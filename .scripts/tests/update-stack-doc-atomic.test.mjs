@@ -100,7 +100,7 @@ test('update-stack-doc keeps the byte order mark and the line endings', (t) => {
   assert.ok(stack.includes('| package.json engines.node | >=22 |'));
 });
 
-test('update-stack-doc keeps the mode of the document', { skip: WINDOWS }, (t) => {
+test('update-stack-doc keeps the mode of the document', { skip: WINDOWS && 'Windows keeps no POSIX file mode' }, (t) => {
   const repo = fixture(t);
   chmodSync(join(repo.dir, '.docs', 'stack.md'), 0o640);
   assert.match(repo.sync().stdout, /synced/);

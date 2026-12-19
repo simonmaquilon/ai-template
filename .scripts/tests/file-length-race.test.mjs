@@ -39,7 +39,7 @@ await import('../.scripts/check-file-length.mjs');
   assert.ok(lstatSync(dir).isSymbolicLink(), 'the swap ran');
 }
 
-test('a marker folder swapped for a link after the check loses nothing through it', { skip: WINDOWS }, (t) => {
+test('a marker folder swapped for a link after the check loses nothing through it', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = makeRepo(t);
   oldFile(repo, 'victims/victim.mjs', 'protected\n');
   oldFile(repo, 'victims/victim', 'protected\n');
@@ -48,7 +48,7 @@ test('a marker folder swapped for a link after the check loses nothing through i
   for (const name of ['victim.mjs', 'victim', '12345']) assert.ok(existsSync(join(repo.dir, 'victims', name)), name);
 });
 
-test('a marker folder swapped for a link after a marker was read loses nothing through it', { skip: WINDOWS }, (t) => {
+test('a marker folder swapped for a link after a marker was read loses nothing through it', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = makeRepo(t);
   oldFile(repo, '.temp/check-file-length/12345', '1700000000000');
   oldFile(repo, 'victims/12345', 'protected\n');

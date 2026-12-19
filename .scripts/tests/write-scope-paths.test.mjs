@@ -10,7 +10,7 @@ const FILES = 'Write|Edit|NotebookEdit';
 const write = (path) => ({ tool_name: 'Write', tool_input: { file_path: path, content: 'x' } });
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
 
-test('a .. after a folder that does not exist resumes the real resolution, links included', { skip: WINDOWS }, (t) => {
+test('a .. after a folder that does not exist resumes the real resolution, links included', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const { repo, tmp, outside, fire } = scope(t);
   symlinkSync(tmp, join(repo.dir, 'tmplink'));
   symlinkSync(outside, join(repo.dir, 'outlink'));
@@ -20,7 +20,7 @@ test('a .. after a folder that does not exist resumes the real resolution, links
   assertSilent(fire('claude', FILES, write(`${repo.dir}/nope/../kept.txt`)), 'back inside');
 });
 
-test('on POSIX a backslash belongs to the name, so it cannot climb out of a temporary folder', { skip: WINDOWS }, (t) => {
+test('on POSIX a backslash belongs to the name, so it cannot climb out of a temporary folder', { skip: WINDOWS && 'on Windows a backslash separates folders' }, (t) => {
   const { repo, tmp, fire } = scope(t);
   const back = `a\\${'..\\'.repeat(20)}${repo.dir.slice(1).split('/').join('\\')}\\x.txt`;
   assertDenied(fire('claude', FILES, write(`${tmp}/${back}`)), 'backslashes');

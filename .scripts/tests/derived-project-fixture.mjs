@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, rmdirSync, symlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { ADOPTION, MANIFEST, TEMPLATE_MARKERS, TEMPLATE_ONLY, listed } from '../template-files.mjs';
-import { ROOT, WINDOWS, makeRepo, run } from './support.mjs';
+import { ROOT, codexCommand, makeRepo, run } from './support.mjs';
 
 export const read = (repo, path) => readFileSync(join(repo.dir, path), 'utf8');
 
@@ -82,16 +82,15 @@ export function hookEnv(t, repo, client) {
 
 // How a client starts a hook: Claude Code spawns its exec form, Codex hands its command to a shell in the turn's folder.
 function command(client, hook, repo) {
-  if (client === 'claude') return [hook.command, hook.args.map((arg) => arg.replace('${CLAUDE_PROJECT_DIR}', repo.dir))];
-  if (WINDOWS) return [process.env.ComSpec ?? 'cmd.exe', ['/C', `"${hook.commandWindows ?? hook.command}"`]];
-  return ['/bin/sh', ['-c', hook.command]];
+  if (client === 'claude') return { file: hook.command, args: hook.args.map((arg) => arg.replace('${CLAUDE_PROJECT_DIR}', repo.dir)), options: {} };
+  return codexCommand(hook);
 }
 
 // Starts a hook and settles with { status, stdout, stderr } once it ends; the input goes in as JSON on stdin.
 export function start(client, { hook }, repo, env, input) {
-  const [file, args] = command(client, hook, repo);
+  const { file, args, options } = command(client, hook, repo);
   return new Promise((resolve) => {
-    const child = spawn(file, args, { cwd: repo.dir, env, windowsVerbatimArguments: WINDOWS && client === 'codex' });
+    const child = spawn(file, args, { cwd: repo.dir, env, ...options });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (chunk) => (stdout += chunk));

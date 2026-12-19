@@ -41,7 +41,7 @@ test('with the adopted release fetched, only its files with its content are rest
   assert.equal(read(repo, 'AGENTS.md'), FILES['AGENTS.md']);
 });
 
-test('without index entries, the link and the executable bit come from the committed tree', { skip: WINDOWS }, (t) => {
+test('without index entries, the link and the executable bit come from the committed tree', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant, and Windows has no executable bit' }, (t) => {
   const repo = derived(t);
   const script = '.agents/skills/security-audit/check.cjs';
   repo.git('rm', '-q', '--cached', '--', '.claude/skills', script);
@@ -55,7 +55,7 @@ test('without index entries, the link and the executable bit come from the commi
   assert.equal(lstatSync(join(repo.dir, script)).mode & 0o100, 0o100);
 });
 
-test('with core.fileMode false, the executable bit is no drift', { skip: WINDOWS }, (t) => {
+test('with core.fileMode false, the executable bit is no drift', { skip: WINDOWS && 'Windows has no executable bit' }, (t) => {
   const repo = derived(t);
   repo.git('config', 'core.fileMode', 'false');
   chmodSync(join(repo.dir, 'AGENTS.md'), 0o755);

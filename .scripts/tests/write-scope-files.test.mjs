@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { ROOT, WINDOWS } from './support.mjs';
+import { HOST_WINDOWS, ROOT, WINDOWS } from './support.mjs';
 import { assertAsked, assertDenied, assertSilent, scope } from './write-scope-fixture.mjs';
 
 const MATCHER = 'Write|Edit|NotebookEdit';
@@ -46,13 +46,13 @@ test('claude: writes anywhere else outside the project ask the user, also throug
   const reason = assertAsked(fire('claude', MATCHER, write(join(outside, 'x.txt'))), 'outside');
   assert.ok(reason.includes(JSON.stringify(join(outside, 'x.txt'))), reason);
   assert.doesNotMatch(assertAsked(fire('claude', MATCHER, write(join(outside, 'a\nAllow?'))), 'line break'), /\n/);
-  assertAsked(fire('claude', MATCHER, write([repo.dir, '..', 'x.txt'].join(WINDOWS ? '\\' : '/'))), 'dot-dot');
+  assertAsked(fire('claude', MATCHER, write([repo.dir, '..', 'x.txt'].join(HOST_WINDOWS ? '\\' : '/'))), 'dot-dot');
   const out = link(outside, join(repo.dir, 'out'));
   const temp = link(tmp, join(repo.dir, 'temp'));
   if (out) assertAsked(fire('claude', MATCHER, write(join(out, 'x.txt'))), 'link to outside');
   if (temp) assertDenied(fire('claude', MATCHER, write(join(temp, 'new', 'x.txt'))), 'link to temp');
   // The system follows the link before it climbs, so this names a file beside the outside folder, not kept.txt.
-  if (out) assertAsked(fire('claude', MATCHER, write([out, '..', 'kept.txt'].join(WINDOWS ? '\\' : '/'))), 'dot-dot after a link');
+  if (out) assertAsked(fire('claude', MATCHER, write([out, '..', 'kept.txt'].join(HOST_WINDOWS ? '\\' : '/'))), 'dot-dot after a link');
   try {
     symlinkSync(join(tmp, 'missing.txt'), join(repo.dir, 'dangling.txt'));
     assertDenied(fire('claude', MATCHER, write(join(repo.dir, 'dangling.txt'))), 'dangling link to temp');

@@ -101,7 +101,7 @@ test('browser runs nothing when its arguments or the CLI configuration could tak
   assert.throws(() => browser.npmCalls(), 'npm never ran');
 });
 
-test('browser refuses a file whose path crosses a symbolic link inside the repository', { skip: WINDOWS }, (t) => {
+test('browser refuses a file whose path crosses a symbolic link inside the repository', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   mkdirSync(join(ROOT, '.temp'), { recursive: true });
   const dir = mkdtempSync(join(ROOT, '.temp', 'browser-link-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));

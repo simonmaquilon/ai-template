@@ -53,7 +53,7 @@ test('a deleted sealed file, also with its folder, is restored from the local bl
   assert.equal(repo.git('status', '--porcelain').stdout, '');
 });
 
-test('an executable bit changed either way is restored, and the copy keeps the changed mode', { skip: WINDOWS }, (t) => {
+test('an executable bit changed either way is restored, and the copy keeps the changed mode', { skip: WINDOWS && 'Windows has no executable bit' }, (t) => {
   const repo = derived(t);
   chmodSync(join(repo.dir, '.agents/skills/security-audit/check.cjs'), 0o644);
   chmodSync(join(repo.dir, 'AGENTS.md'), 0o755);
@@ -67,7 +67,7 @@ test('an executable bit changed either way is restored, and the copy keeps the c
   assert.equal(repo.git('status', '--porcelain').stdout, '');
 });
 
-test('the .claude/skills link is restored when replaced by a file or pointed elsewhere', { skip: WINDOWS }, (t) => {
+test('the .claude/skills link is restored when replaced by a file or pointed elsewhere', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = derived(t);
   rmSync(join(repo.dir, '.claude/skills'));
   repo.write('.claude/skills', 'not a link\n');
@@ -127,7 +127,7 @@ test('a sealed file whose blob is not in the local git repository is reported an
   assert.deepEqual(copies(repo), []);
 });
 
-test('a sealed path behind a link that leaves the repository is reported, never followed or written', { skip: WINDOWS }, (t) => {
+test('a sealed path behind a link that leaves the repository is reported, never followed or written', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = derived(t);
   const outside = join(repo.dir, '..', `${repo.dir.split(/[\\/]/).pop()}-outside`);
   t.after(() => rmSync(outside, { recursive: true, force: true }));

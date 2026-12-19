@@ -29,7 +29,7 @@ test('--write records the owned files by git blob id, in code-unit order, withou
   assert.equal(readFileSync(join(repo.dir, MANIFEST), 'utf8'), text);
 });
 
-test('--write hashes a symlink by its target text', { skip: WINDOWS }, (t) => {
+test('--write hashes a symlink by its target text', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = template(t);
   symlinkSync('a.txt', join(repo.dir, 'link'));
   repo.git('add', 'link');

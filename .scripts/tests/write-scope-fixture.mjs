@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, WINDOWS, run, startRepo } from './support.mjs';
+import { ROOT, codexCommand, run, startRepo } from './support.mjs';
 
 const CONFIGS = { claude: '.claude/settings.json', codex: '.codex/hooks.json' };
 const SCRIPT = 'check-write-scope.mjs';
@@ -33,7 +33,7 @@ export function scope(t) {
   const env = { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp, CLAUDE_CONFIG_DIR: config };
   for (const name of ['CLAUDE_PROJECT_DIR', 'CLAUDE_CODE_TMPDIR', 'CLAUDE_CODE_PROJECT_DIR_NAME']) delete env[name];
   // Claude Code spawns the exec form with the project folder substituted and exported; Codex runs the command
-  // through cmd.exe on Windows and a POSIX shell elsewhere, in the turn's folder.
+  // through the shell codexCommand names, in the turn's folder.
   const fire = (client, matcher, input, cwd = repo.dir) => {
     const hook = scopeHook(client, matcher);
     const stdin = typeof input === 'string' ? input : JSON.stringify({ cwd, ...input });
@@ -41,10 +41,8 @@ export function scope(t) {
       const args = hook.args.map((arg) => arg.replace('${CLAUDE_PROJECT_DIR}', repo.dir));
       return run(hook.command, args, { cwd, input: stdin, env: { ...env, CLAUDE_PROJECT_DIR: repo.dir } });
     }
-    if (WINDOWS) {
-      return run(env.ComSpec ?? 'cmd.exe', ['/C', `"${hook.commandWindows}"`], { cwd, input: stdin, env, windowsVerbatimArguments: true });
-    }
-    return run('/bin/sh', ['-c', hook.command], { cwd, input: stdin, env });
+    const { file, args, options } = codexCommand(hook);
+    return run(file, args, { cwd, input: stdin, env, ...options });
   };
   return { repo, tmp, outside, config, env, fire };
 }

@@ -97,7 +97,7 @@ test('the brake keeps one small state file per session that the idle sweep of th
   assert.deepEqual(readdirSync(folder).sort(), ['s1', 's1.stop', 's3.stop', 's4.stop']);
 });
 
-test('a marker folder that is a link keeps the brake from storing anything through it', { skip: WINDOWS }, (t) => {
+test('a marker folder that is a link keeps the brake from storing anything through it', { skip: WINDOWS && 'symbolic links need a privilege that Windows may not grant' }, (t) => {
   const repo = makeRepo(t);
   mkdirSync(join(repo.dir, 'victims'));
   mkdirSync(join(repo.dir, '.temp'), { recursive: true });
@@ -109,7 +109,7 @@ test('a marker folder that is a link keeps the brake from storing anything throu
   assert.deepEqual(readdirSync(join(repo.dir, 'victims')), []);
 });
 
-test('a state file that has another hard link is never written through, and the stop falls back as for a failed save', { skip: WINDOWS }, (t) => {
+test('a state file that has another hard link is never written through, and the stop falls back as for a failed save', (t) => {
   const { repo, stop } = session(t);
   repo.write('victim.txt', 'precious\n');
   try {
