@@ -95,10 +95,12 @@ test('a patch judges sealed files by the exceptions list and the adoption marker
 
 test('a path the guard cannot resolve fails a file tool call, which asks in Claude Code and stays silent in Codex', (t) => {
   const repo = derived(t);
-  const [decision, reason] = guard(repo, 'claude', write(join(repo.dir, UNREADABLE))) ?? [];
+  // A NUL byte is no path on any system, where a name of 300 letters is too long on POSIX and only a missing file on Windows.
+  const unresolvable = 'a\0b';
+  const [decision, reason] = guard(repo, 'claude', write(join(repo.dir, unresolvable))) ?? [];
   assert.equal(decision, 'ask');
   assert.match(reason, /could not tell where this write lands/);
-  assert.equal(guard(repo, 'codex', patch([SEALED[0], ...files(5), UNREADABLE])), null);
+  assert.equal(guard(repo, 'codex', patch([SEALED[0], ...files(5), unresolvable])), null);
 });
 
 test('a repository the seal does not guard gets no opinion about several paths, control paths included', (t) => {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shellWrites } from '../protected-paths.mjs';
 import { PROTECTED, before, project, reason, silent } from './protected-paths-fixture.mjs';
+import { WINDOWS } from './support.mjs';
 
 // As GNU reads cp, ln, and install, -t, --target-directory, and --target-directory= name the folder they put their files in,
 // with the option at any position, so every operand is a source, which they only read: a protected path among them is no
@@ -87,15 +88,20 @@ const CMDLETS = [
 
 const run = (command, repo, readings = [false]) => shellWrites(command, { readings, cwd: repo.dir, root: repo.dir, paths: PROTECTED });
 
+// Codex on Windows starts the hook with --powershell, which adds the cmdlet reading of cp, whose last operand is always the
+// destination (an accepted limit, .readme/92-agent-hooks.md), so a cp that ends in the protected path writes it there, whatever GNU reads.
+const cmdletDestination = (client, command) => client === 'codex' && WINDOWS && command.startsWith('cp ') && command.endsWith(` ${P}`);
+
 for (const [what, commands, path] of GROUPS) {
   for (const command of commands) {
     test(`"${command}" ${what}`, (t) => assert.equal(run(command, project(t)), path, command));
     // Claude Code asks, with the reason on stdout and exit status 0; Codex cannot ask, so its --deny hook rejects with status 2 and the reason on stderr.
     for (const client of ['claude', 'codex']) {
-      test(`${client}: the protected-paths hook ${path === null ? `lets "${command}" through` : `stops "${command}"`}`, (t) => {
+      const stopped = path === null && cmdletDestination(client, command) ? '.scripts' : path;
+      test(`${client}: the protected-paths hook ${stopped === null ? `lets "${command}" through` : `stops "${command}"`}`, (t) => {
         const result = before(client, project(t), command);
-        if (path === null) silent(result, command);
-        else assert.match(reason(client, result, command), MESSAGE(path), command);
+        if (stopped === null) silent(result, command);
+        else assert.match(reason(client, result, command), MESSAGE(stopped), command);
       });
     }
   }

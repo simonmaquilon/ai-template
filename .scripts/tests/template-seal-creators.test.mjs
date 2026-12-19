@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { MARKER, derived, guard } from './template-seal-fixture.mjs';
-import { runClientHook } from './support.mjs';
+import { WINDOWS, runClientHook } from './support.mjs';
 import { scopeHook } from './write-scope-fixture.mjs';
 
 const bash = (command) => ({ tool_name: 'Bash', tool_input: { command } });
@@ -67,12 +67,19 @@ for (const command of ['cp a out -S .temp/template-adoption', 'install a out -m 
 
 // As GNU reads cp and mv, -t names the folder they put their files in, glued to the letter or not, so the marker behind it
 // is a source, and -T takes no value, so the word after it is an operand and the last operand is the destination, a flag
-// behind it included.
+// behind it included. Codex on Windows starts the hook with --powershell, which adds the cmdlet reading of cp and mv, whose
+// last operand is always the destination (an accepted limit, .readme/92-agent-hooks.md), so there it denies those two.
 for (const command of ['cp -t out .temp/template-adoption', 'mv -t out .temp/template-adoption', 'cp -tout .temp/template-adoption',
   'install -m 644 -t out .temp/template-adoption']) {
   test(`"${command}" naming the folder before the marker as its source does not create the marker and stays unguarded`, (t) => {
     const repo = derived(t);
-    for (const client of ['claude', 'codex']) assert.equal(guard(repo, client, bash(command)), null, `${client}: ${command}`);
+    for (const client of ['claude', 'codex']) {
+      const decision = guard(repo, client, bash(command));
+      if (client === 'codex' && WINDOWS && /^(cp|mv) /.test(command)) {
+        assert.equal(decision?.[0], 'deny', `${client}: ${command}`);
+        assert.match(decision[1], new RegExp(`^01-meta-guidelines\\.md: "${escaped(MARKER)}" pauses, narrows, or turns off the template seal`), command);
+      } else assert.equal(decision, null, `${client}: ${command}`);
+    }
   });
 }
 for (const command of ['mv a -T .temp/template-adoption -v', 'cp -T a .temp/template-adoption']) {
