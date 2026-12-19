@@ -68,10 +68,11 @@ for (const command of ['cp a out -S .temp/template-adoption', 'install a out -m 
 // As GNU reads cp and mv, -t names the folder they put their files in, glued to the letter or not, so the marker behind it
 // is a source, and -T takes no value, so the word after it is an operand and the last operand is the destination, a flag
 // behind it included. Codex on Windows starts the hook with --powershell, which adds the cmdlet reading of cp and mv, whose
-// last operand is always the destination (an accepted limit, .readme/92-agent-hooks.md), so there it denies those two.
+// last operand is the destination unless -Dest or -Destination names it (an accepted limit, .readme/92-agent-hooks.md),
+// so there it denies the cp and mv commands below.
 for (const command of ['cp -t out .temp/template-adoption', 'mv -t out .temp/template-adoption', 'cp -tout .temp/template-adoption',
   'install -m 644 -t out .temp/template-adoption']) {
-  test(`"${command}" naming the folder before the marker as its source does not create the marker and stays unguarded`, (t) => {
+  test(`"${command}" naming the folder before the marker as its source does not create the marker as GNU and BSD read it and stays unguarded, except cp and mv under Codex on Windows`, (t) => {
     const repo = derived(t);
     for (const client of ['claude', 'codex']) {
       const decision = guard(repo, client, bash(command));

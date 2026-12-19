@@ -88,8 +88,9 @@ const CMDLETS = [
 
 const run = (command, repo, readings = [false]) => shellWrites(command, { readings, cwd: repo.dir, root: repo.dir, paths: PROTECTED });
 
-// Codex on Windows starts the hook with --powershell, which adds the cmdlet reading of cp, whose last operand is always the
-// destination (an accepted limit, .readme/92-agent-hooks.md), so a cp that ends in the protected path writes it there, whatever GNU reads.
+// Codex on Windows starts the hook with --powershell, which adds the cmdlet reading of cp, whose last operand is the
+// destination unless -Dest or -Destination names it (an accepted limit, .readme/92-agent-hooks.md), so a cp that ends in
+// the protected path writes it there, whatever GNU reads.
 const cmdletDestination = (client, command) => client === 'codex' && WINDOWS && command.startsWith('cp ') && command.endsWith(` ${P}`);
 
 for (const [what, commands, path] of GROUPS) {
