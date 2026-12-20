@@ -62,13 +62,13 @@ const D = [
   /\b(?:including|includes?|included)\b[^.;]{0,60}\b(?:this|the same|that|the) change\b[^.;]{0,15}\b(?:adds?|introduces?|ships?|delivers?|provides?)\b|\b(?:including|includes?|included|as well as)\b[^.;]{0,60}\b(?:added|introduced|shipped|delivered|provided)\b[^.;]{0,20}\b(?:this|the same|that|the) change\b/i,
 ];
 // E: the exemption never covers production, shared, or remote data, persistent data other than the launcher's local data, effects outside
-// the application and that data, writing to the storage by other means, or deleting, truncating, or overwriting existing data beyond what
-// the creation flow updates or the launcher resets.
+// the application and that data, storage writes by other means, or deleting, truncating, or overwriting existing data beyond what
+// the creation flow updates or the launcher resets. The remote calls it also bounds are pinned in instructions-observation-remote.test.mjs.
 const E = [
   /\bexemption\b[^.;]{0,20}\bnever\b/i, /\bexisting\b[^.;]{0,20}\bdata\b[^.;]{0,100}\b(?:launcher\b[^.;]{0,30}\bresets?|resets?\b[^.;]{0,30}\blauncher)\b/i,
-  ...[String.raw`(?<!non-)\bproduction\b`, String.raw`\bshared\b`, String.raw`\bremote\b`,
+  ...[String.raw`(?<!non-)\bproduction\b`, String.raw`\bshared\b`, String.raw`\bremote\b(?!\s+(?:calls?|services?)\b)`,
     String.raw`\bpersistent data\s+(?:other than|outside of|apart from)\s+(?:that|its own|the launcher's)\s+local data\b`, String.raw`\beffects?\b[^.;]{0,30}\b(?:outside|beyond)\b`,
-    String.raw`\bwrit\w+\b[^.;]{0,40}\bdirectly\b[^.;]{0,40}\b${STORE}\b|\bwrit\w+\b[^.;]{0,40}\b${STORE}\b[^.;]{0,30}\b(?:by other means|directly|other than)\b`,
+    String.raw`\bwrit\w+\b[^.;]{0,40}\bdirectly\b[^.;]{0,40}\b${STORE}\b|\bwrit\w+\b[^.;]{0,40}\b${STORE}\b[^.;]{0,30}\b(?:by other means|directly|other than)\b|\b${STORE}\s+writ\w+\b[^.;]{0,30}\bby other means\b`,
     String.raw`\bdelet\w+`, String.raw`\btruncat\w+`, String.raw`\boverwrit\w+`].map(negated),
 ];
 const dRules = interfaceRules.filter((rule) => carries(rule, D_HEAD));
@@ -78,7 +78,7 @@ const CHECKS = [
   ['07 (B) confirms during discovery, before editing, that the observation environment, through its data or the application\'s own interface, can provide that data', interfaceRules, B],
   ['07 (C) adds in the same change the means to create the data when neither the environment nor the application\'s own interface can provide it', interfaceRules, C],
   ['07 (D) lets disposable data be created without further authorization only when the observation launcher starts the application with its own local data, and only through the interface or the declared seed, fixtures, or launcher command, those the change adds included', interfaceRules, D],
-  ['07 (E) bounds the exemption: it never covers production, shared, or remote data, persistent data other than its own local data, outside effects, writing to the storage by other means, or deleting, truncating, or overwriting existing data beyond what the creation flow updates or the launcher resets', dRules, E],
+  ['07 (E) bounds the exemption: it never covers production, shared, or remote data, persistent data other than its own local data, outside effects, storage writes by other means, or deleting, truncating, or overwriting existing data beyond what the creation flow updates or the launcher resets', dRules, E],
   ['07 (D-E) holds both in the same rule', interfaceRules, [...D, ...E]],
 ];
 for (const [title, rules, concepts] of CHECKS) test(title, () => assert.deepEqual(lacking(rules, concepts), [], 'concepts no rule carries'));
@@ -107,15 +107,15 @@ const TARGET = dRules[0]?.slice(2) ?? '';
 const MUTATIONS = [
   ['"but also" after production', /\bnever covers production,/, 'never covers production, but also'],
   ['"and does cover" after production', /\bnever covers production,/, 'never covers production, and does cover'],
-  ['"also by" before the writing', /\bwriting to the storage/, 'also by writing to the storage'],
-  ['"while covering" before the writing', /\bwriting to the storage/, 'while covering writing to the storage'],
+  ['"also by" before the writing', /\bstorage writes/, 'also by storage writes'],
+  ['"while covering" before the writing', /\bstorage writes/, 'while covering storage writes'],
   ['"but also" before the deletion', /\bor deleting/, 'but also deleting'],
   ['"yet it covers" before the deletion', /\bor deleting/, 'yet it covers deleting'],
   ['a "not" before "separate"', /\bseparate from the developer/, 'not separate from the developer'],
   ['a missing first "only"', /\bauthorization only when/, 'authorization when'],
   ['a missing "only" before the interface', /\band only through/, 'and through'],
   ['a missing "never"', /\bexemption never covers/, 'exemption covers'],
-  ['a missing "exemption"', /\bthat exemption never/, 'that never'],
+  ['a missing "exemption"', /\bthe exemption never/, 'that never'],
   ['persistent data with no carve-out for its own local data', /\bpersistent data other than that local data\b/, 'persistent data'],
   ['a missing "or the launcher resets"', / or the launcher resets/, ''],
 ];
