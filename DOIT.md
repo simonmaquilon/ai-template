@@ -4,15 +4,23 @@ Te propongo comparar la [política actual](.agents/instructions/14-delegation.md
 
 ## Qué probar
 
-La sesión principal conserva las decisiones, las autorizaciones y la revisión de resultados. Puede consultar directamente dos o tres datos puntuales de solo lectura si los necesita para definir o revisar un encargo. Delega la ejecución y separa las tareas independientes.
+La sesión principal define el alcance, gestiona las autorizaciones, revisa la evidencia y responde al usuario. Puede hacer dos o tres consultas puntuales de lectura para decidir, encargar o revisar. Delega la ejecución salvo que el usuario le pida actuar directamente.
 
-Antes de delegar, identifica qué debe resolver el agente y qué pasaría si se equivocara. Elige el nivel más bajo que pueda hacerlo con fiabilidad.
+Identifica la decisión y el impacto de equivocarse. Elige el nivel más bajo que pueda resolverla con fiabilidad.
 
-- **Mecánico.** Pasos definidos, riesgo bajo y resultado fácil de comprobar. Recopilar evidencia o ejecutar una prueba conocida puede seguir en este nivel incluso en un área sensible.
-- **Estándar.** Diagnóstico reproducible, interpretación de resultados e implementación acotada con patrones conocidos. Una revisión rutinaria también puede entrar aquí.
-- **Crítico.** Contradicciones de fondo, causas ocultas, diseño nuevo o conclusiones que podrían cambiar un resultado importante, incluso si solo se está leyendo código. Asigna directamente a este nivel la implementación de algoritmos o reglas cuando su complejidad o las consecuencias de un error lo justifiquen, aunque la especificación ya esté definida. Incluye diseñar, implementar, revisar y diagnosticar mecanismos de seguridad, cifrado, concurrencia y transacciones.
+- **Mecánico.** Ejecuta pasos definidos de bajo riesgo y resultado comprobable, incluso en áreas sensibles.
+- **Estándar.** Interpreta resultados, diagnostica fallos reproducibles y aplica o revisa cambios de alcance y consecuencias acotados.
+- **Crítico.** Revisa las reglas y los algoritmos que determinan resultados de negocio, incluso al investigar, comparar o planificar. Implementa directamente la lógica compleja o de alto impacto aunque la especificación esté completa. Evalúa conclusiones de alto impacto, resuelve contradicciones de fondo, investiga causas profundas y diseña soluciones nuevas. Diseña, implementa, revisa y diagnostica mecanismos de seguridad, cifrado, concurrencia y transacciones.
 
-Si el impacto aparece a mitad del trabajo, devuelve la evidencia y el punto pendiente. Encarga al nivel crítico la evaluación y, si corresponde, la implementación pendiente. Conserva los controles de autorización y verificación independiente. Mantén los criterios comunes y separa la asignación de modelos y esfuerzo por herramienta.
+Separa las tareas mecánicas independientes. Otros niveles pueden preparar datos y ejecutar pruebas conocidas. El nivel crítico evalúa los resultados que sustentan decisiones críticas. Si el impacto se descubre durante el trabajo, devuelve la evidencia a la sesión principal para que reasigne la evaluación y la implementación pendiente. Preserva las verificaciones independientes y los controles de autorización.
+
+## Cómo simplificar los perfiles
+
+Mantén las instrucciones comunes en una sola fuente y las responsabilidades específicas en un texto por nivel. Genera los perfiles de cada herramienta combinando ambos textos. Conserva los modelos, el esfuerzo y los permisos propios de cada herramienta.
+
+Incluye en las reglas comunes el respeto al alcance y los permisos, la prohibición de abrir otros subagentes, cuándo detenerse y cómo informar a la sesión principal. Pide un informe breve con evidencias, comprobaciones, fallos, decisiones pendientes e inferencias por confirmar. Oculta los secretos.
+
+Comprueba que los perfiles equivalentes compartan las mismas instrucciones, que una segunda generación no produzca cambios y que se detecten diferencias sin sobrescribir archivos.
 
 ## Cómo decidir si conviene
 
