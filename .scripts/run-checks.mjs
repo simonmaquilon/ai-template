@@ -104,6 +104,7 @@ const steps = [
   ['stack document', [join('.scripts', 'update-stack-doc.mjs'), '--check'], (run) => run.status === 0],
   ['tool versions', [join('.scripts', 'tool-versions.mjs'), '--check'], (run) => run.status === 0],
   ['template manifest', [join('.scripts', 'template-manifest.mjs'), '--check'], (run) => run.status === 0],
+  ['junk files', [join('.scripts', 'check-junk-files.mjs')], (run) => run.status === 0 && run.stdout.trim() === ''],
   ['source-file limit', [join('.scripts', 'check-file-length.mjs'), ...rest], (run) => run.status === 0],
 ];
 
