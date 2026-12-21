@@ -10,13 +10,13 @@ Antes de delegar, identifica qué debe resolver el agente y qué pasaría si se 
 
 - **Mecánico.** Pasos definidos, riesgo bajo y resultado fácil de comprobar. Recopilar evidencia o ejecutar una prueba conocida puede seguir en este nivel incluso en un área sensible.
 - **Estándar.** Diagnóstico reproducible, interpretación de resultados e implementación acotada con patrones conocidos. Una revisión rutinaria también puede entrar aquí.
-- **Crítico.** Contradicciones de fondo, causas ocultas, diseño nuevo o conclusiones que podrían cambiar un resultado importante, incluso si solo se está leyendo código. Incluye diseñar, revisar o diagnosticar mecanismos de seguridad, cifrado, concurrencia y transacciones.
+- **Crítico.** Contradicciones de fondo, causas ocultas, diseño nuevo o conclusiones que podrían cambiar un resultado importante, incluso si solo se está leyendo código. Asigna directamente a este nivel la implementación de algoritmos o reglas cuando su complejidad o las consecuencias de un error lo justifiquen, aunque la especificación ya esté definida. Incluye diseñar, implementar, revisar y diagnosticar mecanismos de seguridad, cifrado, concurrencia y transacciones.
 
-Si el impacto aparece a mitad del trabajo, devuelve la evidencia y el punto pendiente. Encarga la evaluación crítica antes de aceptar la conclusión. Conserva los controles de autorización y verificación independiente. Mantén los criterios comunes y separa la asignación de modelos y esfuerzo por herramienta.
+Si el impacto aparece a mitad del trabajo, devuelve la evidencia y el punto pendiente. Encarga al nivel crítico la evaluación y, si corresponde, la implementación pendiente. Conserva los controles de autorización y verificación independiente. Mantén los criterios comunes y separa la asignación de modelos y esfuerzo por herramienta.
 
 ## Cómo decidir si conviene
 
-Compara ambas políticas con las mismas entradas, permisos y criterios de aceptación. Incluye una consulta puntual, una prueba conocida en un área sensible, una corrección acotada y una revisión de dos algoritmos que eligen al mismo primer candidato pero distribuyen el resto de los recursos de forma distinta. En ese último caso, comprueba si se detecta quién gana o pierde con el cambio.
+Compara ambas políticas con las mismas entradas, permisos y criterios de aceptación. Incluye una consulta puntual, una prueba conocida en un área sensible, una corrección acotada y una revisión de dos algoritmos que eligen al mismo primer candidato pero distribuyen el resto de los recursos de forma distinta. En ese último caso, comprueba si se detecta quién gana o pierde con el cambio. En un ejercicio separado, pide implementar el reparto por rondas según una especificación fija. Verifica con casos de empate, escasez y excedente cuánto recibe cada participante y si se respeta el total disponible.
 
 Registra por caso el nivel elegido y su motivo, los errores u omisiones, el retrabajo, las delegaciones, el tiempo y el consumo cuando se pueda medir. Distingue pruebas ejecutadas de estimaciones. Si una variante omite una diferencia importante o debilita un control, descártala aunque sea más rápida.
 
