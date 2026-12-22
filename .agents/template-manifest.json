@@ -1,5 +1,5 @@
 {
-  "version": "21.0.0",
+  "version": "22.0.0",
   "files": {
     ".agents/copilots/common.md": "20cd8de764b3e2e08d9d7456270b8a5c5190a31f",
     ".agents/copilots/fast.md": "eb2de79cabe6a8ff48fded9ddeecf819b0cdc085",
@@ -78,7 +78,7 @@
     ".agents/skills/start/agents/openai.yaml": "5b1f887a9138416870f64ba2fe21602e4a59cfa7",
     ".agents/skills/start/references/documents.md": "3c4c077330a9d84307b2058abb2f46a4042364e2",
     ".agents/skills/start/references/tooling.md": "1ebb840ea34f241b234b5c4305a5164533ee519d",
-    ".agents/template-version": "fb5b513039eb7c5ea6d2222348318d2d4b598dcf",
+    ".agents/template-version": "1d975bef24600397fac77d1374026127c59eb85f",
     ".agents/tool-versions.json": "79dc80d9e0578b1f1fec5fc4b38803a8f941a51b",
     ".claude/agents/copilot-haiku.md": "45afbb62c45f237275c55cc483f1d0ea0d7a5e31",
     ".claude/agents/copilot-opus.md": "823d6bbeb8e8c20d78e97af79eb061f1be442ac5",
@@ -109,7 +109,7 @@
     ".readme/92-agent-hooks.md": "5da3e66acb50b5cb289cd601c1824c32ed6fde6e",
     ".readme/93-agent-language-servers.md": "ca6ee5b7325b6164d8ebb77a4c2efb9e912c372f",
     ".readme/95-agent-tool-servers.md": "e520a4e1ceeab7a99076daa305feaa0ff4f7159e",
-    ".readme/96-template-adoption.md": "7b1fe390f64f1fad5c6ea297b39945bc841a7ed2",
+    ".readme/96-template-adoption.md": "b06503f95f22eb7fb03a57b63001e9843cd75926",
     ".readme/97-agent-subagents.md": "c462d053e61e2560436306e712fe54222e97919d",
     ".readme/98-agent-test-automation.md": "ad2d12a68b91a08e2c48e9797e22724fd9e2b064",
     ".scripts/browser-args.mjs": "83f1c5a6faeca088cf920a4cb8d2ad1f511bc665",
