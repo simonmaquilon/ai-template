@@ -46,7 +46,7 @@ Before the first edit, state the change's level in one line.
 
 ### Working rules
 
-- When the client offers subagents, the session, after loading instructions and skills, only converses, plans, specifies, briefs, reads reports, handles approvals and questions, and reports; it delegates every read, search, command, edit, test, and check, subagent results included, starting at the fast tier, except what the delegation module keeps in the session.
+- When the client offers subagents, the session, after loading instructions and skills, only converses, scopes, briefs, reads reports, handles approvals and questions, and reports; it delegates execution to the lowest reliable tier, except a few read-only lookups, what the user asks it to do itself, and what the delegation module keeps in the session.
 - Implement the simplest solution meeting the request: no speculative features, options, or abstractions, no handling for unreachable failures, no code the change leaves dead.
 - Never bypass or weaken checks, tests, coverage thresholds, or gates to pass, or report a check that did not run as passing.
 - Never open, display, copy, log, or commit secret values; use the configured secret mechanism, and example files for names and placeholders.

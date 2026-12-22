@@ -12,7 +12,7 @@ test('14-delegation.md gives each ready independent task its own subagent withou
   const rule = rules.find((line) => line.startsWith('- Give each independent task that is ready its own subagent'));
   assert.equal(
     rule,
-    '- Give each independent task that is ready its own subagent, once the session has fixed the contracts and shared files they build on; group into one brief only same-tier tasks of a few tool calls each, and never independent verification.',
+    '- Give each independent task that is ready its own subagent, once the contracts and shared files they build on are fixed; group into one brief only same-tier tasks of a few tool calls each, and never independent verification.',
   );
   assert.ok(!/\bat most four\b/.test(rules.join('\n')), 'no rule caps the subagents at a fixed number');
 });

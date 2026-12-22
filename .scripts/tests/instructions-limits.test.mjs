@@ -33,6 +33,12 @@ test('instruction check: an AGENTS.md of 10241 bytes is reported', (t) => {
   assert.match(result.stdout, /AGENTS\.md over 10240 bytes \(01-meta-guidelines\.md\): 10241 bytes/);
 });
 
+// 01-meta-guidelines.md states the limits that check-instructions.mjs measures, and its module limit is 16 KB; the rest of the rule stays as it was.
+test('01-meta-guidelines.md keeps AGENTS.md within 10 KB and each module within 16 KB', () => {
+  const rules = readFileSync(join(ROOT, '.agents', 'instructions', '01-meta-guidelines.md'), 'utf8').split('\n').filter((line) => line.startsWith('- Keep `AGENTS.md` within'));
+  assert.deepEqual(rules, ['- Keep `AGENTS.md` within 10 KB and each module within 16 KB, as `check-instructions.mjs` measures; when an addition would exceed them, ask the user before condensing, splitting, rewording, or moving text the request does not cover, and never drop an independent requirement.']);
+});
+
 test('the template AGENTS.md leaves at least 992 bytes under the limit', () => {
   const bytes = readFileSync(join(ROOT, 'AGENTS.md')).length;
   assert.ok(bytes <= LIMIT - ROUTING_ROOM, `AGENTS.md holds ${bytes} bytes, over ${LIMIT - ROUTING_ROOM}`);

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { hookFor, makeRepo, runClientHook } from './support.mjs';
+import { ROOT, hookFor, makeRepo, runClientHook } from './support.mjs';
 
 const ROUTING = [
   '# AGENTS.md',
@@ -26,11 +26,9 @@ for (const client of ['claude', 'codex']) {
     const paths = turn();
     assert.equal(paths.status, 0, paths.stderr);
     assert.equal(paths.stderr, '');
-    assert.match(paths.stdout, /^Instruction routing \(AGENTS\.md\): apply its core rules on every turn; before acting, /);
-    assert.match(
-      paths.stdout,
-      /^[^\n]* the session only converses, plans, writes specifications and briefs, reads subagent reports, handles approvals and questions to the user, and reports; delegate every read, search, command, edit, test, and check, including checking what subagents return, starting at the fast tier/,
-    );
+    // The reminder holds the routing sentence and the module list, and no summary of the delegation rule, which AGENTS.md states and the delegation module develops.
+    assert.doesNotMatch(paths.stdout, /Delegation|delegat|converses|subagent|fast tier/i);
+    assert.equal(paths.stdout, 'Instruction routing (AGENTS.md): apply its core rules on every turn; before acting, load every module below whose condition matches this request; AGENTS.md states when each applies.\n.agents/instructions/05-layout.md\n.agents/instructions/06-commands.md\n');
     assert.match(paths.stdout, /^\.agents\/instructions\/05-layout\.md$/m);
     assert.match(paths.stdout, /^\.agents\/instructions\/06-commands\.md$/m);
     assert.doesNotMatch(paths.stdout, /when moving code|before running or recommending/);
@@ -53,3 +51,19 @@ for (const client of ['claude', 'codex']) {
     assert.throws(() => hookFor(client, 'SessionStart', 'remind-instructions.mjs'));
   });
 }
+
+// The script and the document of the hooks describe the reminder as it is: the routing sentence and the module paths, with no delegation summary kept by hand.
+test('the reminder script holds no delegation text, not even in its header comment', () => {
+  const script = readFileSync(join(ROOT, '.scripts', 'remind-instructions.mjs'), 'utf8');
+  assert.doesNotMatch(script, /delegat|orchestrat|working rule/i);
+});
+
+test('the hooks document no longer says that the reminder summarizes the delegation rule', () => {
+  const doc = readFileSync(join(ROOT, '.readme', '92-agent-hooks.md'), 'utf8');
+  const row = doc.split('\n').find((line) => line.includes('`.scripts/remind-instructions.mjs`') && line.startsWith('| Recuerda'));
+  assert.ok(row, 'the table row of the reminder hook');
+  assert.doesNotMatch(row, /orquesta|delega/);
+  const paragraph = doc.split('\n').find((line) => line.startsWith('El recordatorio de instrucciones no guarda estado'));
+  assert.ok(paragraph, 'the paragraph of the reminder hook');
+  assert.doesNotMatch(paragraph, /regla de delegación|orquesta|nivel rápido/);
+});

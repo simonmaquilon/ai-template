@@ -18,6 +18,7 @@ Dos comprobaciones. La primera, `node .scripts/run-checks.mjs --base <revisión>
 - que los bloques generados de `.docs/stack.md` estén al día, con `node .scripts/update-stack-doc.mjs --check`;
 - que `.agents/tool-versions.json` tenga la forma que espera, con `node .scripts/tool-versions.mjs --check`, sin red;
 - que `.agents/template-manifest.json` esté al día, con `node .scripts/template-manifest.mjs --check`;
+- que los seis agentes de `.claude/agents/` y `.codex/agents/` coincidan con lo que `.scripts/copilot-agents.mjs` genera desde las fuentes de `.agents/copilots/`, con `node .scripts/copilot-agents.mjs --check`;
 - la comprobación de archivos basura del sistema de `.scripts/check-junk-files.mjs`, que sin argumentos falla si Git sigue alguno, como `.DS_Store` o `Thumbs.db`, o si falta en el `.gitignore` de la raíz una línea para algún patrón de `.scripts/junk-files.mjs`;
 - el límite de líneas de `.scripts/check-file-length.mjs`, sobre los archivos que cambian respecto a la revisión de `--base`; sin `--base` revisa solo los cambios sin commitear respecto a `HEAD`, que en el checkout limpio del CI no existen.
 

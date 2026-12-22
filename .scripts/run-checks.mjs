@@ -3,12 +3,14 @@
 // supported operating system: the hook tests under .scripts/tests with the
 // runner built into Node, the prompt-plan skill tests among them as a separate step that a local run skips while
 // the skills they read, .scripts/safe-fs.mjs, those tests, and the helpers they share have no uncommitted change,
-// the adopted security-audit skill integrity, the documentation link, Markdown structure and instruction-file checks,
+// the adopted security-audit skill integrity, the documentation link, bug register, change register, Markdown structure and instruction-file checks,
 // which fail on any report (the Markdown one runs check-markdown.mjs --all, which lints each whole .md file that Git lists and no attribute skips:
 // vendored or generated unless `markdown-structure` is set, or `-markdown-structure`), the stack document check, which
 // fails when a generated block of .docs/stack.md is out of date, the template manifest check, which fails when
-// .agents/template-manifest.json is out of date, the tool versions check, which fails when .agents/tool-versions.json is
-// malformed, and the
+// .agents/template-manifest.json is out of date, the copilot agents check, which fails when a Claude Code agent or a Codex
+// role differs from what .scripts/copilot-agents.mjs generates from the sources under .agents/copilots/, the tool versions
+// check, which fails when .agents/tool-versions.json is malformed, the junk files check, which fails when Git tracks a system junk file
+// or the root .gitignore lacks a pattern of .scripts/junk-files.mjs, and the
 // source-file limit, which receives the arguments given here, such as --base <revision>, except --only and its values. The repeatable
 // --only <prefix> narrows the test steps to the .scripts/tests/*.test.mjs files whose name starts with a prefix, runs the
 // selected prompt-plan tests even without uncommitted changes, leaves every other step unchanged, and ends with a
@@ -104,6 +106,7 @@ const steps = [
   ['stack document', [join('.scripts', 'update-stack-doc.mjs'), '--check'], (run) => run.status === 0],
   ['tool versions', [join('.scripts', 'tool-versions.mjs'), '--check'], (run) => run.status === 0],
   ['template manifest', [join('.scripts', 'template-manifest.mjs'), '--check'], (run) => run.status === 0],
+  ['copilot agents', [join('.scripts', 'copilot-agents.mjs'), '--check'], (run) => run.status === 0],
   ['junk files', [join('.scripts', 'check-junk-files.mjs')], (run) => run.status === 0 && run.stdout.trim() === ''],
   ['source-file limit', [join('.scripts', 'check-file-length.mjs'), ...rest], (run) => run.status === 0],
 ];

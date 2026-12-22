@@ -82,7 +82,7 @@ test('a rule has an agent given the commit of agent-made changes that cannot lau
 
 test('neither audit rule cites another module or names a tool, and the module stays within its limit', () => {
   for (const line of find(/audit/)) assert.doesNotMatch(line, /\d\d-[\w-]+\.md|\.mjs|`[^`]* [^`]*`|\bnode\b|\bgh\b|\bgit\b/);
-  assert.ok(Buffer.byteLength(module12) <= 6 * 1024);
+  assert.ok(Buffer.byteLength(module12) <= 16 * 1024);
 });
 
 test('the publishing document describes the audit and says that no script checks it', () => {

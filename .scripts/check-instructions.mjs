@@ -25,7 +25,7 @@ import { enterRepositoryRoot, git } from './hook-support.mjs';
 import { MANIFEST, isTemplateCheckout, parseManifest, readText } from './template-files.mjs';
 
 const AGENTS_LIMIT = 10 * 1024;
-const MODULE_LIMIT = 6 * 1024;
+const MODULE_LIMIT = 16 * 1024;
 const INSTRUCTIONS = join('.agents', 'instructions');
 const TEMPLATE_VERSION = '.agents/template-version';
 const ROUTING_ENTRY = /^- `(\d+-[\w-]+\.md)`:(.*?)\r?$/gm;
