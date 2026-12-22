@@ -57,12 +57,16 @@ for (const client of ['claude', 'codex']) {
     assert.doesNotMatch(result.stdout, /10-guide\.md|12-nested\.md|acta|redis|postgres/);
   });
 
+  // 01-meta-guidelines.md keeps each module within 16 KB: a module of exactly 16384 bytes is not reported, one of 16385 bytes is, and one the old 6 KB limit would have caught is not.
   test(`${client}: the instruction hook reports unrouted and oversized instruction files`, (t) => {
     const repo = makeRepo(t);
-    repo.write('AGENTS.md', `- \`01-meta.md\`: meta.\n- \`02-long.md\`: long.\n- \`100-wide.md\`: wide.\n\n${'y'.repeat(10240)}\n`);
+    const sized = (name, size) => { const head = `# ${name}\n\nRead ${name}.\n\n- `; return `${head}${'x'.repeat(size - Buffer.byteLength(head) - 1)}\n`; };
+    repo.write('AGENTS.md', `- \`01-meta.md\`: meta.\n- \`02-long.md\`: long.\n- \`04-edge.md\`: edge.\n- \`05-mid.md\`: mid.\n- \`100-wide.md\`: wide.\n\n${'y'.repeat(10240)}\n`);
     repo.write('.agents/instructions/100-wide.md', '# Wide\n\nRead wide.\n');
     repo.write('.agents/instructions/01-meta.md', '# Meta\n\nRead meta.\n');
-    repo.write('.agents/instructions/02-long.md', `# Long\n\nRead long.\n\n- ${'x'.repeat(6200)}\n`);
+    repo.write('.agents/instructions/02-long.md', sized('long', 16385));
+    repo.write('.agents/instructions/04-edge.md', sized('edge', 16384));
+    repo.write('.agents/instructions/05-mid.md', sized('mid', 6200));
     repo.write('.agents/instructions/03-unrouted.md', '# Unrouted\n');
     repo.write('sub/keep.txt', 'kept\n');
     const hook = hookFor(client, 'UserPromptSubmit', 'check-instructions.mjs');
@@ -70,8 +74,8 @@ for (const client of ['claude', 'codex']) {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /01-meta-guidelines\.md\): 03-unrouted\.md/);
     assert.match(result.stdout, /AGENTS\.md over 10240 bytes \(01-meta-guidelines\.md\): \d+ bytes/);
-    assert.match(result.stdout, /over 6144 bytes \(01-meta-guidelines\.md\): 02-long\.md \(\d+ bytes\)/);
-    assert.doesNotMatch(result.stdout, /01-meta\.md|100-wide\.md/);
+    assert.match(result.stdout, /Instruction files over 16384 bytes \(01-meta-guidelines\.md\): 02-long\.md \(16385 bytes\)(?!\S)/);
+    assert.doesNotMatch(result.stdout, /01-meta\.md|100-wide\.md|04-edge|05-mid|6144/);
   });
 
   test(`${client}: the instruction hook reports shared prefixes and wrapped rules`, (t) => {
