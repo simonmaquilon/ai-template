@@ -47,6 +47,25 @@ test('97-agent-subagents.md reserves the high-impact planning decisions to the s
   assert.ok(!/planifica, escribe la especificación|decisión crítica/.test(doc), 'the session no longer plans, and decisions are high-impact, not critical');
 });
 
+test('96-template-adoption.md tells a project that moved with 8.0.0 who takes the high-impact planning decisions and who drafts', () => {
+  const note = read('.readme/96-template-adoption.md').split('\n').find((line) => line.startsWith('- Desde 8.0.0, la plantilla cambia la regla de delegación'));
+  assert.ok(note.includes('la sesión solo orquesta, delega la ejecución al nivel más bajo que resuelve cada parte con fiabilidad, con las decisiones de planificación de alto impacto reservadas al nivel fuerte,'));
+  assert.ok(note.includes(', los demás piden un motivo, el del nivel estándar redacta los planes según las decisiones aprobadas y el del nivel fuerte toma las decisiones de planificación de alto impacto, como fija'));
+});
+
+test('96-template-adoption.md has one 22.0.0 entry with the split planning rule and every file a project merges by hand', () => {
+  const entries = read('.readme/96-template-adoption.md').split('\n').filter((line) => line.startsWith('- 22.0.0:'));
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert.ok(entry.includes('el nivel fuerte toma las decisiones de alto impacto sobre el alcance, la agrupación de tareas, las fases, las dependencias y los criterios de aceptación'));
+  assert.ok(!entry.includes('reserva toda planificación'));
+  assert.ok(!entry.includes('1004'), 'the minimum room AGENTS.md leaves under its limit stays at 992 bytes');
+  for (const part of ['llega como `take`, o como `merge` si el proyecto lo cambió', '`MODULE_LIMIT`, que pasa de `6 * 1024` a `16 * 1024`', 'los dos de «Sesión principal», el que la abre y el del modelo de la sesión', 'y su cuerpo (`developer_instructions` en Codex), que es el de `common.md`', 'al implementar lógica de alto impacto con una especificación completa', '`.readme/98-agent-test-automation.md`, la regla (h)']) assert.ok(entry.includes(part), part);
+  assert.ok(entry.includes('fusiona a mano lo que cambia en cada uno'), 'the entry lists what a project merges by hand');
+  const byHand = entry.slice(entry.indexOf('fusiona a mano lo que cambia en cada uno'));
+  for (const path of ['AGENTS.md', '14-delegation.md', '01-meta-guidelines.md', '.scripts/check-instructions.mjs', '02-change-workflow.md', '04-validation-and-testing.md', '10-documents.md', '11-pending-work.md', '13-agent-tooling.md', '.claude/agents/', '.readme/92-agent-hooks.md', '.readme/97-agent-subagents.md', '.readme/98-agent-test-automation.md', '.scripts/remind-instructions.mjs']) assert.ok(byHand.includes(`en \`${path}\``), path);
+});
+
 test('14-delegation.md splits off the work that can be verified on its own, right after the rule on taking the higher tier when unsure', () => {
   const split = '- Split off the standard and mechanical work that can be verified on its own, even from a strong-tier task, and send each part to its tier, unless that part is at most two tool calls; send parts that cannot be separated to the highest tier any of them needs, never weakening independent verification or an authorization control.';
   only('14-delegation.md', '- Split ', split);
