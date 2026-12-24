@@ -18,7 +18,7 @@
     ".agents/instructions/11-pending-work.md": "5954dbbc521821e45757629e242d29f2282c481c",
     ".agents/instructions/12-version-control.md": "852c7da9e839dd9d280d01835868726abc577aef",
     ".agents/instructions/13-agent-tooling.md": "b27e604731a58343cf86ddefb9244e03e87b288f",
-    ".agents/instructions/14-delegation.md": "7bbf241d7d2153d64dbade8cd71a26770a80d74b",
+    ".agents/instructions/14-delegation.md": "5ace632c8bbdf2be1d30b0bfc4a7aa39e7db1ff1",
     ".agents/instructions/15-contracts-and-automation.md": "a066ef7a9b14e48832229d144db323a710f5bf3f",
     ".agents/instructions/16-command-execution.md": "0802d7dcf182f14106d0902f0e835def10ede82e",
     ".agents/skills/commit/SKILL.md": "78488785b6e28d493b552ddaefd33cf838b08365",
@@ -110,7 +110,7 @@
     ".readme/93-agent-language-servers.md": "ca6ee5b7325b6164d8ebb77a4c2efb9e912c372f",
     ".readme/95-agent-tool-servers.md": "e520a4e1ceeab7a99076daa305feaa0ff4f7159e",
     ".readme/96-template-adoption.md": "b06503f95f22eb7fb03a57b63001e9843cd75926",
-    ".readme/97-agent-subagents.md": "c462d053e61e2560436306e712fe54222e97919d",
+    ".readme/97-agent-subagents.md": "b3bcbef8c9bbc2c3412c7b26ebcac1a385814d45",
     ".readme/98-agent-test-automation.md": "ad2d12a68b91a08e2c48e9797e22724fd9e2b064",
     ".scripts/browser-args.mjs": "83f1c5a6faeca088cf920a4cb8d2ad1f511bc665",
     ".scripts/browser-capture-args.mjs": "ac8980b3ea9b425739646887d4f333bf77b18692",
@@ -225,8 +225,7 @@
     ".scripts/write-scope-template-only.mjs": "caeb8a5e69983666e40b947cb0143ad12a9b005d",
     ".scripts/write-scope.mjs": "1528658695dfae0220afda28ca43618068fc2295",
     ".temp/.gitignore": "d6b7ef32c8478a48c3994dcadc86837f4371184d",
-    "AGENTS.md": "efda6714b67d930e4b7bc3c140c49e00afa068bc",
-    "DOIT.md": "88371dfb6402ba1292aeadae3c316e7617c86788",
+    "AGENTS.md": "efb83d4844daa0822191dad5adf86d1f001591f0",
     "README.md": "ccba2c33144932aea570b52bbcbe9b3e4e806111",
     "skills-lock.json": "3fa7efe08f92443265d91e28b31b4df218cd1265"
   }

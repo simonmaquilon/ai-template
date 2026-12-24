@@ -1,11 +1,17 @@
 # Delegation
 
-Read before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
+Read before recommending, designing, or giving build instructions, before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
 
-- At every change level, and for questions, the session reasons, answers, decides, defines the scope, briefs subagents, reads what they return, handles approvals and questions to the user, and reports.
+- At every change level, and for questions, the session reasons, answers, decides, defines the scope, briefs subagents, reads what they return, handles approvals and questions to the user, and reports, except that the strong tier first analyzes or decides what the rules below reserve for it.
 - The session delegates execution, except two or three targeted read-only lookups per decision it needs to make, brief, or review, never to check a subagent's result, and what the user asks it to do itself; it reasons over what returns and loads the routed modules and applicable skills itself.
 - Run in the session only edits or checks a subagent cannot perform, such as changing permission or configuration settings or editing the client's project-memory instruction file, where some subagents take no other agent's message as consent, name each with its reason in the report, and report any other direct execution, apart from the lookups and the direct work the rule above allows, as a deviation.
 - Before delegating, classify each decision and each part of the work by the impact of getting it wrong, name in each brief the decision its task must resolve and that impact, and send each part to the lowest tier that resolves it reliably, naming the reason for any tier above fast.
+- Treat recommending, designing, or giving instructions to build something as deciding too, even when it starts with a question, and classify it the same way before presenting or sending it.
+- Judge the impact of a recommendation, a design, or build instructions by what they would change, not by how simple they look.
+- When that impact is high, have the strong tier analyze the recommendation, design, or instructions before the session presents them to the user or sends them outside the session.
+- In the brief for that analysis, give the requirements in the words of whoever asked for them, and what already works and must be kept.
+- Answer in the session, without that analysis, a question whose answer is not high-impact.
+- When a proposal removes something that works or contradicts a requirement, say so at the start of the answer or message that carries it.
 - When planning, reserve for the strong tier the high-impact decisions on scope, task grouping, phases, dependencies, and acceptance criteria, even when the task is framed as documentation or another tier drafts the plan.
 - Have the standard tier draft each plan or specification, a normal or risk change's included, from its approved decisions, those the user, the request, the rules, or the strong tier fixed, naming in the brief those decisions and the planning decisions the task may make itself.
 - Scoping the request, that is bounding it as the user stated it and stating its level, classifying and routing its parts, splitting off a part that can be verified on its own without changing its criteria or dependencies, handling authorizations, asking the user, briefing, and reading what returns stay the session's and are not planning; a high-impact decision on what the change covers within that bound, or on how its work is grouped, goes to the strong tier, and one that changes the bound goes to the user.
