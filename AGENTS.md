@@ -46,7 +46,7 @@ Before the first edit, state the change's level in one line.
 
 ### Working rules
 
-- When the client offers subagents, the session, after loading instructions and skills, only converses, scopes, briefs, reads reports, handles approvals and questions, and reports; it delegates execution to the lowest reliable tier, except a few read-only lookups, what the user asks it to do itself, and what the delegation module keeps in the session.
+- When the client offers subagents, the session, after loading instructions and skills, only converses, scopes, briefs, reads reports, handles approvals and questions, and reports; it delegates execution to the lowest reliable tier, except what the delegation module keeps in the session.
 - Implement the simplest solution meeting the request: no speculative features, options, or abstractions, no handling for unreachable failures, no code the change leaves dead.
 - Never bypass or weaken checks, tests, coverage thresholds, or gates to pass, or report a check that did not run as passing.
 - Never open, display, copy, log, or commit secret values; use the configured secret mechanism, and example files for names and placeholders.
@@ -84,6 +84,6 @@ Before acting, load only the modules in `.agents/instructions/` whose condition 
 - `11-pending-work.md`: before answering about, recording, updating, moving, or closing pending work in `.docs/backlog.md`.
 - `12-version-control.md`: before an authorized staging, commit, ignore-rule change, pull request, version raise, pre-release audit, tag, or release publication, and before introducing a path that must stay untracked.
 - `13-agent-tooling.md`: before changing client settings, tool servers, hooks, language servers, vendored skills, or declared agents.
-- `14-delegation.md`: before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
+- `14-delegation.md`: before recommending, designing, or giving build instructions, before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
 - `15-contracts-and-automation.md`: before changing APIs, events, other shared contracts, or automation.
 - `16-command-execution.md`: before running a check, a long command, a background process, or a command the client settings exempt from the sandbox.

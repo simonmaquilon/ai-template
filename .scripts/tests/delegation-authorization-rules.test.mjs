@@ -43,9 +43,9 @@ test('14-delegation.md has the session do the work itself, and name it, when the
 test('AGENTS.md keeps in the session what the delegation module keeps there', () => {
   assert.ok(read('AGENTS.md').includes('the session, after loading instructions and skills, only converses'));
   assert.ok(read('AGENTS.md').includes('before any read, search, command, or edit beyond loading, and before delegating to a subagent.'));
-  // The working rule keeps its head and takes the impact-based tail: the lowest reliable tier, except a few read-only lookups, what the user asks it to do itself, and what the delegation module keeps in the session.
+  // The working rule keeps its head and takes the impact-based tail: the lowest reliable tier, except what the delegation module keeps in the session, its read-only lookups and what the user asks it to do included.
   const working = read('AGENTS.md').split('\n').filter((line) => line.startsWith('- When the client offers subagents'));
-  assert.deepEqual(working, ['- When the client offers subagents, the session, after loading instructions and skills, only converses, scopes, briefs, reads reports, handles approvals and questions, and reports; it delegates execution to the lowest reliable tier, except a few read-only lookups, what the user asks it to do itself, and what the delegation module keeps in the session.']);
+  assert.deepEqual(working, ['- When the client offers subagents, the session, after loading instructions and skills, only converses, scopes, briefs, reads reports, handles approvals and questions, and reports; it delegates execution to the lowest reliable tier, except what the delegation module keeps in the session.']);
   assert.ok(!/starting at the fast tier|delegates every read/.test(read('AGENTS.md')), 'the fast-tier start is no longer the rule');
   assert.ok(!read('AGENTS.md').includes('plans, specifies'), 'the session scopes and briefs, and plans nothing');
   assert.ok(!read('AGENTS.md').includes('review of subagent results'), 'the session has subagent results checked, not reviewed');
@@ -131,8 +131,8 @@ const TIER_RULES = [
 test('14-delegation.md sends each task to the lowest tier that resolves its decision, with one rule per tier, in order after the session rules', () => {
   for (const [prefix, line] of TIER_RULES) only(prefix, line);
   const run = rules.findIndex((rule) => rule.startsWith('- Run in the session only'));
-  assert.deepEqual(rules.slice(run + 1, run + 1 + TIER_RULES.length), TIER_RULES.map(([, line]) => line), 'the tier rules follow the run-in-session rule, in order');
-  assert.ok(rules[run + 1 + TIER_RULES.length].startsWith('- When unsure which tier fits'), 'the next rule stays');
+  assert.deepEqual([rules[run + 1], ...rules.slice(run + 8, run + 7 + TIER_RULES.length)], TIER_RULES.map(([, line]) => line), 'the tier rules follow the run-in-session rule, in order, with the six recommendation rules after the first');
+  assert.ok(rules[run + 7 + TIER_RULES.length].startsWith('- When unsure which tier fits'), 'the next rule stays');
   assert.ok(rules[run - 2].startsWith('- At every change level') && rules[run - 1].startsWith('- The session delegates execution, except'), 'the session rule replaces the old one in place');
 });
 
