@@ -1,7 +1,8 @@
 // Correctable findings of the audit that precedes a release and of the review that precedes a commit: each is fixed and
 // checked again before the commit and the release, one stays open only with the user's explicit acceptance, one that cannot
 // be tested is still correctable and reported as a validation gap, a note is only for what cannot be corrected then, and the
-// verdict of the audit brief has a group of its own for them. Each test names the concepts the rule must carry, in any wording.
+// verdict of the audit brief has a group of its own for them. Each test of the rules of 12 and of the brief names the
+// concepts they must carry, in any wording, except the one that pins how a correctable audit finding closes.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,9 +20,8 @@ const paragraphs = section.split('\n\n');
 const findings = paragraphs.filter((p) => !p.startsWith('>') && /hallazgo/.test(p)).join('\n\n');
 const brief = section.split('\n').filter((line) => line.startsWith('>')).map((line) => line.replace(/^>\s?/, '')).join('\n');
 // The sentences of a body that match a pattern, each with the one after it, so that a concept stated elsewhere in the
-// same paragraph, such as the authorization of the rule about confirmed findings, never counts for the one under test.
+// same paragraph never counts for the one under test.
 const around = (body, pattern) => body.split(/(?<=[.!?])\s+/).flatMap((unit, at, all) => (pattern.test(unit) ? [unit, all[at + 1] ?? ''] : [])).join(' ');
-const fixable = around(findings, /corregible/i);
 // The names of the concepts whose pattern the body lacks, whatever the case of its first word, so one failure reports every gap at once.
 const missing = (body, expected) => Object.entries(expected).filter(([, pattern]) => !new RegExp(pattern.source, 'i').test(body)).map(([name]) => name);
 // The text of a group of the verdict: from its label to the next one, or to a fixed length.
@@ -87,39 +87,21 @@ test('C3: a rule of 12 reserves a note for what cannot be corrected at that time
   assert.doesNotMatch(module12, /which stay notes|a confirmed note follows/);
 });
 
-test('C1: the publishing document has every correctable finding of the audit, however minor, fixed and audited again before the commit and the release, though it cannot be tested', () => {
-  assert.notEqual(fixable, '', 'falta en 94 el párrafo de los hallazgos corregibles');
-  assert.deepEqual(missing(fixable, {
-    'aunque sea menor': /menor|pequeñ|leve|trivial|gravedad|importancia/,
-    'se corrige': /corrig|resuelv|resuelt|arregl|subsan/,
-    'se vuelve a auditar': /vuelv\w* a (?:auditar|revisar)|nuev\w* (?:auditoría|revisión)|de nuevo|otra vez|reaudit/,
-    'antes del commit': /antes d[^.;]*commit/,
-    'antes de la release': /antes d[^.;]*(?:release|publicar|publicación|etiquet|tag)/,
-    ...UNTESTED,
+test('C6: a rule of 12 keeps a finding correctable when its fix cannot be tested, and has that reported as a validation gap', () => {
+  assert.deepEqual(missing(correctable, {
+    'correctable though it cannot be tested': /(?:cannot|can ?not|can't|unable|impossible|not possible)[^.;]*(?:test|prov|verif)[^.;]*\bcorrectable\b|\bcorrectable\b[^.;]*(?:cannot|can ?not|can't|unable|impossible|not possible)[^.;]*(?:test|prov|verif)/,
+    'reported as a validation gap': /report[^.;]*validation gap|validation gap[^.;]*report/,
   }), []);
 });
 
-test('C2: the publishing document leaves a correctable finding open only when the user explicitly accepts it', () => {
-  assert.notEqual(fixable, '', 'falta en 94 el párrafo de los hallazgos corregibles');
-  assert.deepEqual(missing(fixable, {
-    'el usuario': /usuario/,
-    'de forma explícita': /explícit/,
-    'lo acepta': /acept|autoriz|aprob/,
-    'queda abierto': /abiert|sin resolver|sin corregir|pendiente|sin arreglar/,
-    'solo': /\b(?:solo|sólo|salvo|únicamente|excepto)\b/,
-  }), []);
+test('C7: the rule of 12 on blocking findings has a correctable one follow the review\'s rule and be audited again before the release', () => {
+  const clause = 'a correctable audit finding follows the review\'s rule and is audited again before the release';
+  assert.equal(rules.filter((line) => /blocks the release/.test(line) && line.includes(clause)).length, 1);
 });
 
-test('C3: the publishing document reserves a note for what cannot be corrected at that time, with its reason, never for what can be corrected but not tested, and drops the confirmed note that blocks', () => {
-  const noted = around(findings, /\bnotas?\b/i);
-  assert.deepEqual(missing(noted, {
-    'reservada': /reserv|\b(?:solo|sólo|únicamente)\s+(?:para|lo|las?|los|cuando)\b/,
-    'lo que no puede corregirse': CANNOT,
-    'en ese momento': /en ese momento|entonces|ahora|todavía|aún/,
-    'con su motivo': REASON,
-  }), []);
-  assert.doesNotMatch(noted, UNPROVABLE, 'una nota no es para lo que solo no puede probarse: eso es corregible');
-  assert.doesNotMatch(findings, /una nota confirmada sigue/);
+test('the publishing document leaves how each finding closes to 12, and what is correctable or a note to the audit brief', () => {
+  assert.match(findings, /12-version-control\.md\) fija qué hallazgos bloquean la release, cómo se cierran los corregibles y qué puede quedar como nota/);
+  assert.doesNotMatch(findings, /se vuelve a auditar|por menor que sea|una nota se reserva|una nota confirmada sigue/i);
 });
 
 test('C4: the verdict of the audit brief separates Bloqueantes, Corregibles and Notas, in that order', () => {

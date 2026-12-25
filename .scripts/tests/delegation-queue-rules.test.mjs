@@ -26,12 +26,9 @@ test('14-delegation.md starts read-only discovery for queued requests while a ch
   );
 });
 
-test('the agent-subagents document describes both rules', () => {
+test('the agent-subagents document keeps that no limit is set and leaves both rules to 14-delegation.md', () => {
   const doc = read('.readme/97-agent-subagents.md');
   assert.ok(!doc.includes('hasta cuatro a la vez'), 'the fixed count is gone');
-  assert.ok(doc.includes('Cada tarea independiente que está lista va a su propio subagente;'), 'each ready task gets its own subagent');
-  assert.ok(
-    doc.includes('mientras un cambio espera un paso que no se puede repartir, la sesión delega la exploración de solo lectura de las peticiones que el usuario dejó en cola y la confirma contra el cambio ya cerrado, sin empezar sus pruebas ni sus ediciones antes;'),
-    'the discovery of queued requests is described',
-  );
+  assert.ok(doc.includes('La plantilla no fija ningún límite del número de subagentes, concurrentes ni totales'), 'the document says that no limit is set');
+  for (const rule of ['va a su propio subagente', 'las peticiones que el usuario dejó en cola']) assert.ok(!doc.includes(rule), `97 repeats a rule of 14-delegation.md: «${rule}»`);
 });
