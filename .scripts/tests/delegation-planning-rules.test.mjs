@@ -6,11 +6,10 @@ import { ROOT } from './support.mjs';
 
 // When planning, the strong tier takes the high-impact decisions and the standard tier drafts from the approved ones (14-delegation.md): the session defines
 // the scope and briefs, splits off the work that can be verified on its own, and a task pauses only the part a decision beyond its brief affects; the workflow,
-// documents, and pending-work modules and the documents that map the tiers say the same. The planning rules themselves, the tier descriptions, and the shared
+// documents, and pending-work modules say the same, and the document that maps the tiers links to 14-delegation.md. The planning rules themselves, the tier descriptions, and the shared
 // body of the agents are pinned in delegation-authorization-rules.test.mjs and copilot-agents.test.mjs.
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const lines = (module) => read(`.agents/instructions/${module}`).split('\n');
-const count = (text, part) => text.split(part).length - 1;
 // The only rule of a module that begins with the prefix must be this one: the old wording is replaced, not kept beside the new.
 const only = (module, prefix, line) => assert.deepEqual(lines(module).filter((rule) => rule.startsWith(prefix)), [line]);
 // The line right after the one that starts with the prefix.
@@ -37,14 +36,18 @@ test('10-documents.md and 11-pending-work.md call drafting a plan, a criterion, 
   follows('11-pending-work.md', '- Give each item a type', item);
 });
 
-test('97-agent-subagents.md reserves the high-impact planning decisions to the strong tier, has the standard tier draft, and pauses only the affected part', () => {
+test('97-agent-subagents.md maps each agent to its tier and leaves the delegation rules to 14-delegation.md, and the independent verification keeps its fresh context in its own module', () => {
   const doc = read('.readme/97-agent-subagents.md');
-  assert.ok(!doc.includes('toda planificación'), 'planning is no longer sent whole to the strong tier');
-  assert.equal(count(doc, 'con las decisiones de planificación de alto impacto reservadas al nivel fuerte'), 1, 'the opening paragraph');
-  assert.ok(doc.includes('lo redacta el nivel estándar según sus decisiones aprobadas'));
-  assert.ok(doc.includes('detiene solo la parte afectada y lo que depende de ella, sigue con el trabajo independiente'));
-  assert.ok(doc.includes('nunca para planificar, para la verificación independiente'));
+  assert.ok(doc.includes('[Delegación](../.agents/instructions/14-delegation.md) fija qué hace la sesión principal, qué delega, a qué nivel y qué exige de cada encargo y de cada resultado'));
+  const tiers = doc.split('\n').filter((line) => /^\| `copilot[-_]/.test(line)).map((line) => line.split('|').slice(1, 4).map((cell) => cell.trim()).join(' '));
+  assert.deepEqual(tiers, [
+    '`copilot-haiku` Claude Code rápido (`fast`)', '`copilot-sonnet` Claude Code estándar (`standard`)', '`copilot-opus` Claude Code fuerte (`strong`)',
+    '`copilot_terra` Codex rápido (`fast`)', '`copilot_sol` Codex estándar (`standard`)', '`copilot_astra` Codex fuerte (`strong`)',
+  ]);
+  const rules = ['toda planificación', 'reservadas al nivel fuerte', 'lo redacta el nivel estándar', 'detiene solo la parte afectada', 'reasigna la parte detenida', 'dos o tres consultas', 'nunca para planificar'];
+  for (const rule of rules) assert.ok(!doc.includes(rule), `97 repeats a rule of 14-delegation.md: «${rule}»`);
   assert.ok(!/planifica, escribe la especificación|decisión crítica/.test(doc), 'the session no longer plans, and decisions are high-impact, not critical');
+  only('05-independent-verification.md', '- Run it at the strong tier', '- Run it at the strong tier in a fresh context that holds only the specification, the diff, and access to the repository and its checks; it receives no implementation reasoning and returns fix directives without editing.');
 });
 
 test('96-template-adoption.md tells a project that moved with 8.0.0 who takes the high-impact planning decisions and who drafts', () => {
@@ -72,6 +75,8 @@ test('14-delegation.md splits off the work that can be verified on its own, righ
   follows('14-delegation.md', '- When unsure which tier fits', split);
 });
 
-test('98-agent-test-automation.md has the figures of a report checked by a fast-tier subagent, or a strong-tier one for a high-impact decision', () => {
-  assert.ok(read('.readme/98-agent-test-automation.md').includes('un subagente del nivel rápido, o del fuerte cuando respaldan una decisión de alto impacto, las comprueba contra la salida que el informe cita'));
+test('98-agent-test-automation.md has a subagent check the figures of a report against the output it cites, and leaves its tier to 14-delegation.md', () => {
+  const doc = read('.readme/98-agent-test-automation.md');
+  assert.ok(doc.includes('un subagente las comprueba contra la salida que el informe cita, como fija la regla de delegación'));
+  assert.ok(!doc.includes('un subagente del nivel rápido'), 'the tier is a rule of 14-delegation.md');
 });

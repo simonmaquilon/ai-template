@@ -6,7 +6,7 @@ import { ROOT } from './support.mjs';
 
 // Recommending, designing, and giving build instructions are deciding too (14-delegation.md): a high-impact one goes to the
 // strong tier before the user or anyone outside the session gets it. The module loads for them, and the agent-subagents
-// document says the same.
+// document links to it instead of repeating it.
 const read = (path) => readFileSync(join(ROOT, path), 'utf8');
 const lines = read('.agents/instructions/14-delegation.md').split('\n');
 
@@ -21,8 +21,6 @@ const RULES = [
   '- When a proposal removes something that works or contradicts a requirement, say so at the start of the answer or message that carries it.',
 ];
 
-const SENTENCE = 'Recomendar, diseñar o dar instrucciones para construir algo también es decidir, aunque empiece con una pregunta, y se clasifica igual, por lo que cambiaría y no por lo simple que parezca: si el impacto es alto, el nivel fuerte lo analiza antes de que la sesión lo presente al usuario o lo envíe fuera de la sesión, con un encargo que incluye los requisitos con las palabras de quien los pidió y lo que ya funciona y debe conservarse; una pregunta cuya respuesta no es de alto impacto la contesta la sesión sin ese paso, y una propuesta que quita algo que funciona o contradice un requisito lo dice al principio.';
-
 test('14-delegation.md loads before recommending, designing, or giving build instructions, and AGENTS.md routes it the same way', () => {
   const entries = read('AGENTS.md').split('\n').filter((line) => line.startsWith('- `14-delegation.md`:'));
   assert.deepEqual(entries, [`- \`14-delegation.md\`: ${CONDITION}`]);
@@ -36,9 +34,8 @@ test('14-delegation.md states the recommendation rules, one decision per line, b
   for (const rule of RULES) assert.equal(lines.filter((line) => line === rule).length, 1, rule);
 });
 
-test('97-agent-subagents.md says the same in one sentence, right before the one on planning', () => {
+test('97-agent-subagents.md links to these rules instead of repeating them', () => {
   const doc = read('.readme/97-agent-subagents.md');
-  assert.equal(doc.split(SENTENCE).length - 1, 1, 'the sentence appears once');
-  const paragraph = doc.split('\n').find((line) => line.startsWith('De menor a mayor capacidad y costo'));
-  assert.ok(paragraph.includes(`${SENTENCE} Al planificar, aunque el encargo`), 'right before the planning sentence');
+  assert.ok(doc.includes('](../.agents/instructions/14-delegation.md)'), '97 links to the module');
+  assert.ok(!/Recomendar, diseñar o dar instrucciones|una propuesta que quita algo que funciona/.test(doc), '97 does not repeat the rules');
 });

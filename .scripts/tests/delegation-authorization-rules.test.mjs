@@ -70,18 +70,13 @@ test('the fast-tier agents act on an authorization their brief quotes, and the d
   assert.match(entry, /también la comprobación de lo que devuelve un subagente, que hace uno del nivel rápido/);
   assert.ok(!entry.includes('la revisión de lo que devuelve'), 'the session has subagent results checked, not reviewed');
   assert.match(entry, /y si ninguno puede, la sesión no lo detiene e informa al usuario con ese identificador/);
-  // The 97 document describes the impact-based delegation: no fast-tier start for every task or every read, the session's two or three read-only lookups,
-  // the strong tier's validation of high-impact decisions, the reassignment after a partial pause, and the shared body in common.md.
+  // The 97 document registers the agents and leaves the rules to 14-delegation.md, whose lookups, high-impact validation, reassignment after a partial pause,
+  // and delegated check of a result are pinned in this file: it has no earlier version of them, and it keeps the reference to common.md and what Claude Code adds.
   const subagents = read('.readme/97-agent-subagents.md');
   for (const old of ['empezando por el nivel rápido', 'empieza por el nivel rápido', 'empieza en el nivel rápido', 'delega toda lectura, búsqueda', 'Punto de partida de toda tarea delegada']) assert.ok(!subagents.includes(old), `97 no longer says «${old}»`);
-  for (const now of [/dos o tres[^.;]*(lectura|consulta|búsqueda)/, /decisiones de alto impacto/, /reasign/, /`common\.md`/]) assert.match(subagents, now);
-  assert.ok(subagents.includes('reasigna la parte detenida al nivel más bajo que la resuelve con fiabilidad'), 'the paused part goes to the lowest tier that resolves it reliably');
-  // The session has the check of what subagents return delegated, and its own lookups are never used for that check.
-  assert.match(subagents, /también la comprobación de lo que devuelven los subagentes/);
-  assert.equal(subagents.split('dos o tres consultas de solo lectura dirigidas por cada decisión que toma, encarga o revisa').length - 1, 2, 'the lookups are counted per decision where 97 states them');
-  assert.match(subagents, /nunca para comprobar el resultado de un subagente/);
-  assert.ok(!read('.readme/97-agent-subagents.md').includes('la revisión de lo que devuelven'));
-  assert.match(read('.readme/97-agent-subagents.md'), /editar el archivo de instrucciones que el cliente carga como memoria del proyecto \(`AGENTS\.md` en Claude Code\).*en Claude Code un subagente no toma el mensaje de otro agente como consentimiento/);
+  assert.match(subagents, /`common\.md`/);
+  assert.ok(!subagents.includes('la revisión de lo que devuelven'));
+  assert.match(subagents, /editar el archivo de instrucciones que el cliente carga como memoria del proyecto \(`AGENTS\.md` en Claude Code\).*en Claude Code un subagente no toma el mensaje de otro agente como consentimiento/);
 });
 
 test('the 15.0.0 note lists the template files a project registered as exceptions and the project-owned ones that arrive as merge', () => {
@@ -144,4 +139,9 @@ test('14-delegation.md no longer starts every task at the fast tier or raises a 
 // The check of a result may go to a strong-tier subagent when the result supports a high-impact decision, and the rest of the rule stays as it was.
 test('14-delegation.md has a subagent result checked through a fast-tier subagent, or a strong-tier one when it supports a high-impact decision', () => {
   only("- Check a subagent's result", "- Check a subagent's result through a fast-tier subagent, or a strong-tier one when the result supports a high-impact decision, that reads its diff and samples the lines its findings cite when a decision or an edit depends on them, and return a result that lacks that evidence to the subagent instead of gathering it in the session, and never check the checker's own report.");
+});
+
+test('14-delegation.md relays a subagent approval only for its action and gives the distribution of a change before the closing line', () => {
+  only('- When relaying to the person', '- When relaying to the person an approval a subagent requests, ask for it only for that action and warn that a broader grant reaches the whole session.');
+  only('- Before the closing line', "- Before the closing line, give a change's distribution: the tasks sent to each tier, one sentence of reason for each above the fast tier, and any execution the session ran itself, with its reason.");
 });

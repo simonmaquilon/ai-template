@@ -94,3 +94,32 @@ test('the template CI document says the plan hook closes a line by its answered 
   assert.match(before, /Quien audita solo identifica e informa, y sus hallazgos confirmados se resuelven en el cambio de la versión antes de publicar:/);
   assert.ok(section.includes('> Evalúa sus responsabilidades, dependencias, jerarquías e interacciones. Identifica inconsistencias'));
 });
+
+// Two rules of the agent that only the documents stated: each has its home in a module, and the documents cite it.
+const QUERIES = '- Keep secrets, personal data, and internal product details out of every query sent to a documentation tool or a web search, since its text leaves the machine.';
+const EXCEPTIONS = '- In a derived project, change the exceptions list only with the user\'s approval, since each entry takes a file out of the seal.';
+const follows = (name, prefix, rule) => {
+  const lines = module(name).split('\n');
+  assert.equal(lines.filter((line) => line === rule).length, 1, `${name} has the rule once`);
+  assert.ok(lines[lines.indexOf(rule) - 1].startsWith(prefix), `${name} has it right after «${prefix}»`);
+};
+
+test('03 keeps secrets, personal data, and internal product details out of documentation and web queries, and the documents cite it', () => {
+  follows('03-code-authoring.md', '- Before writing code against a library', QUERIES);
+  for (const file of ['92-agent-hooks.md', '95-agent-tool-servers.md']) {
+    assert.ok(text('.readme', file).includes('las consultas no llevan secretos, datos personales ni detalles internos del producto, como exige `03-code-authoring.md`.'), file);
+  }
+});
+
+test('01 has the exceptions list changed only with the user, an adoption included, and the adoption document cites it and says what each client does', () => {
+  follows('01-meta-guidelines.md', '- A derived project keeps the version', EXCEPTIONS);
+  const [line, ...extra] = adoption.split('\n').filter((row) => row.startsWith('- El agente solo cambia la lista'));
+  assert.ok(line && extra.length === 0);
+  assert.match(line, /con la aprobación del usuario, como fija `01-meta-guidelines\.md`, porque cada entrada saca un archivo del sello\./);
+  assert.match(line, /Claude Code pide confirmación, también durante una adopción, y Codex lo deniega, aunque deja de denegarlo mientras hay una adopción en curso, cuyo procedimiento registra ahí las desviaciones\.$/);
+});
+
+test('08 says what the final security review covers, and 05 takes it into the independent verification', () => {
+  assert.ok(rules(module('08-security-and-data.md')).includes('- Before completing, review the change\'s whole security-relevant diff, including commits since the recorded base and staged, unstaged, and new files, reading related source only to resolve input-to-sink paths and controls.'));
+  assert.ok(rules(module('05-independent-verification.md')).includes('- Include the task-diff security review in its scope.'));
+});

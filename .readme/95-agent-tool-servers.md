@@ -22,7 +22,7 @@ Se comprobó que, sin API key, el endpoint devuelve esas instrucciones, lista es
 
 ### Datos que salen de la máquina
 
-Cada llamada envía a Upstash el nombre de la librería y el texto de la consulta, que redacta el agente. No envía archivos del repositorio, pero la consulta puede describir el proyecto, y como el backend es privado, su repositorio no documenta cómo trata esos datos. Por eso las consultas no llevan secretos, datos personales ni detalles internos del producto, como exige `08-security-and-data.md`.
+Cada llamada envía a Upstash el nombre de la librería y el texto de la consulta, que redacta el agente. No envía archivos del repositorio, pero la consulta puede describir el proyecto, y como el backend es privado, su repositorio no documenta cómo trata esos datos. Por eso las consultas no llevan secretos, datos personales ni detalles internos del producto, como exige `03-code-authoring.md`.
 
 ### Aprobación en cada cliente
 

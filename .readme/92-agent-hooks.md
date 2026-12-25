@@ -190,7 +190,7 @@ El repositorio fija también cómo se presentan las respuestas, la status line d
 | `model_verbosity = "low"` | `.codex/config.toml` | Pide respuestas breves a los modelos que lo admiten a través de la Responses API; los proveedores de Chat Completions lo ignoran. | `outputStyle: "Concise"`, que en Claude Code es una instrucción de estilo y no un parámetro del modelo. |
 | `web_search = "live"` | `.codex/config.toml` | Activa la búsqueda web en vivo sin aprobación por llamada, como `--search`. Los valores son `disabled`, `cached`, que es el de omisión, `indexed` y `live`. | La herramienta `WebSearch` de Claude Code, que se permite o se niega con reglas de permiso y no con un ajuste. |
 
-Con `web_search = "live"`, OpenAI ejecuta la búsqueda en sus servidores y consulta páginas en vivo: el texto de la consulta, que redacta el agente, sale de la máquina sin pasar por el sandbox ni por su lista de dominios. `WebSearch` de Claude Code hace lo mismo en los servidores de Anthropic. Por eso las consultas no llevan secretos, datos personales ni detalles internos del producto, como exige `08-security-and-data.md`.
+Con `web_search = "live"`, OpenAI ejecuta la búsqueda en sus servidores y consulta páginas en vivo: el texto de la consulta, que redacta el agente, sale de la máquina sin pasar por el sandbox ni por su lista de dominios. `WebSearch` de Claude Code hace lo mismo en los servidores de Anthropic. Por eso las consultas no llevan secretos, datos personales ni detalles internos del producto, como exige `03-code-authoring.md`.
 
 La status line tiene la forma `ai-template [main] | opus 5.5 | xhigh | cx 75% | cc 58min | 52% 2h10m`. Muestra, en este orden:
 

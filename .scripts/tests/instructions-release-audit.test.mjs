@@ -91,18 +91,19 @@ test('the publishing document describes the audit and says that no script checks
   assert.match(section, /agente en un contexto limpio/);
   assert.match(section, /no escribió ninguno de los cambios/);
   assert.match(section, /solo lectura/);
-  assert.match(section, /hallazgo confirmado sin resolver/);
-  assert.match(section, /autorización explícita del usuario/);
   assert.match(section, /ningún script ni hook/i);
   assert.match(section, /toda la plantilla y su configuración/);
   assert.match(section, /se resuelven en el cambio de la versión antes de publicar/);
 });
 
-test('the publishing document makes the findings that fail a derived project block the release, with the authorization of the previous rule not lifting it', () => {
+test('the rule on blocking findings names each way a finding fails a derived project, and the publishing document leaves it to 12 and to the audit brief', () => {
+  const [rule] = find(/maintained template/, /blocks the release/, /derived project/);
+  assert.match(rule, /an audit finding that in a derived project adopting or using the version makes a step or check fail, causes a rejection, asks for confirmation without cause, or requires a step/);
   const [, paragraph] = publishing().split('\n\n');
-  assert.match(paragraph, /También bloquea la release todo hallazgo que, en un proyecto derivado que adopta o usa la versión, hace fallar un paso o una comprobación, provoca un rechazo, pide confirmación sin motivo o exige un paso que \[Adopción de versiones de la plantilla\]\(96-template-adoption\.md\) no da/);
-  assert.match(paragraph, /y se corrige antes de publicar, sin que lo levante la autorización de la regla anterior; no cuenta una protección deliberada que la plantilla documenta, como el sandbox/);
-  assert.doesNotMatch(paragraph, /ese documento describe/);
+  assert.ok(paragraph.includes('[Control de versiones](../.agents/instructions/12-version-control.md) fija qué hallazgos bloquean la release, cómo se cierran los corregibles y qué puede quedar como nota, y el encargo define los tres grupos del veredicto'));
+  assert.doesNotMatch(paragraph, /También bloquea la release|autorización de la regla anterior/);
+  assert.match(publishing(), /Bloqueantes: cada hallazgo que, en un proyecto derivado que adopta o usa la versión, haga fallar un paso o una comprobación, provoque un rechazo, pida confirmación sin motivo o exija un paso que `\.readme\/96-template-adoption\.md` no da/);
+  assert.match(publishing(), /no cuenta una protección deliberada que la plantilla documenta, como el sandbox/);
 });
 
 test('the publishing document quotes the audit brief verbatim as a block quote under its label', () => {
