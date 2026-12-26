@@ -10,6 +10,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { git } from './hook-support.mjs';
 import { MANIFEST, PROJECT_OWNED, TEMPLATE_MARKERS, VERSION_FILE, isTemplateCheckout, listed, parseManifest, readText, safePath }
   from './template-files.mjs';
+import { foldName } from './write-scope.mjs';
 
 export const EXCEPTIONS = '.agents/template-exceptions.json';
 export const ADOPTING = '.temp/template-adoption';
@@ -51,8 +52,9 @@ function reference() {
   return { committedId, manifest: committedId ? parseManifest(git(['cat-file', 'blob', committedId])) : null };
 }
 
-// Whether the file system holds AGENTS.md under another letter case too, as macOS and Windows do by default.
-const foldsCase = () => entry('agents.md')?.ino === entry('AGENTS.md')?.ino && Boolean(entry('AGENTS.md'));
+// Whether the file system holds .scripts under another letter case too, as macOS and Windows do by default. The hooks run
+// from that folder, so it exists even when a sealed file such as AGENTS.md is deleted.
+const foldsCase = () => entry('.SCRIPTS')?.ino === entry('.scripts').ino;
 
 // { mode: 'off' }, { mode: 'adopting', since }, { mode: 'paused', why }, or { mode: 'active', manifest, exceptions,
 // sealed }. A repository without a committed manifest never adopted the template.
@@ -90,8 +92,9 @@ function guardedManifest() {
 export function sealGuard(written) {
   const manifest = guardedManifest();
   if (!manifest) return null;
-  const fold = foldsCase() ? (text) => text.toLowerCase() : (text) => text;
-  const same = (path) => fold(path) === fold(written);
+  const fold = foldsCase() ? foldName : (text) => text;
+  const target = fold(written);
+  const same = (path) => fold(path) === target;
   if ([EXCEPTIONS, ADOPTING, ...TEMPLATE_MARKERS].some(same)) return entry(ADOPTING) ? 'control-adopting' : 'control';
   const path = [MANIFEST, ...manifest.files.keys()].find(same);
   if (!path || listed(PROJECT_OWNED, path) || entry(ADOPTING)) return null;
