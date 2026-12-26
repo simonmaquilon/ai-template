@@ -1,6 +1,6 @@
 # Servidores de lenguaje de agentes
 
-Un servidor de lenguaje da al cliente de agente diagnósticos tras cada edición y navegación por símbolos: definiciones, referencias e implementaciones. `02-change-workflow.md` y `04-validation-and-testing.md` fijan cuándo se usan sin nombrar ninguno; este archivo registra cuáles están habilitados, qué binario necesita cada uno y en qué clientes funcionan. Añadir o quitar un servidor cambia la configuración del cliente y este archivo, nunca las instrucciones.
+Un servidor de lenguaje da al cliente de agente diagnósticos tras cada edición y navegación por símbolos: definiciones, referencias e implementaciones. `02-change-workflow.md` y `04-validation-and-testing.md` fijan cuándo se usan sin nombrar ninguno; este archivo registra cuáles están habilitados, qué binario necesita cada uno y en qué clientes funcionan. Añadir o quitar un servidor cambia la configuración del cliente y este archivo, nunca las instrucciones; un proyecto derivado, donde este archivo está sellado, anota los suyos en un documento propio de `.readme/`, con prefijo menor que 90, como fija [Tooling de agentes](../.agents/instructions/13-agent-tooling.md).
 
 ## Registro
 
@@ -48,7 +48,7 @@ Un servidor de un marketplace oficial:
 1. Localiza el plugin del lenguaje en la tabla de plugins de inteligencia de código de la documentación de Claude Code y lee en su README qué binario necesita.
 2. Verifica la procedencia del binario según `06-dependencies-and-stack.md`, registra su versión y procedencia, en la tabla Project Tooling de [stack.md](../.docs/stack.md) si lo añade el proyecto y, si lo añade la plantilla, en `.agents/tool-versions.json` con `node .scripts/tool-versions.mjs --add <paquete> --repository <url>`, e instálalo; si es un paquete de npm, con `node .scripts/run-pinned.mjs --install <paquete>`.
 3. Revisa los hooks y permisos que declara el plugin, como exige `13-agent-tooling.md`, y añade `"<plugin>@claude-plugins-official": true` a `enabledPlugins`: en `.claude/settings.json` si lo añade la plantilla, y en `.claude/settings.local.json`, por persona, si lo añade un proyecto derivado.
-4. Añade su fila al registro y su sección a Binarios.
+4. Añade su fila al registro y su sección a Binarios; un proyecto derivado las escribe en su documento propio de `.readme/`, con prefijo menor que 90.
 
 Un servidor propio, sin plugin oficial:
 
@@ -67,6 +67,6 @@ Un servidor propio, sin plugin oficial:
    Claude Code carga esa carpeta como `<nombre>@skills-dir` para todos los que abren el proyecto, tras aceptar el diálogo de confianza de la carpeta. En esta plantilla `.claude/skills` es un symlink a `.agents/skills/`, como explica [Skills de agentes](90-agent-skills.md), así que el plugin vive allí. Es la excepción a lo que dice ese documento: no viene de un repositorio público ni figura en `skills-lock.json`. Como el resto de `.agents/skills/`, queda fuera del límite de líneas. En Windows, el paso requiere que el symlink exista; en un clon sin symlinks, `.claude/skills` es un archivo y la carpeta no se puede crear.
 2. `claude plugin validate` no lee `.lsp.json`. Si una entrada es inválida, el archivo entero se descarta y **Errors** muestra `Invalid LSP server config for ".lsp.json"`.
 3. Verifica la procedencia del binario, que el plugin no incluye, registra su versión y procedencia, en la tabla Project Tooling de [stack.md](../.docs/stack.md) si lo añade el proyecto y, si lo añade la plantilla, en `.agents/tool-versions.json` con `node .scripts/tool-versions.mjs --add <paquete> --repository <url>`, e instálalo; si es un paquete de npm, con `node .scripts/run-pinned.mjs --install <paquete>`.
-4. Añade su fila al registro y su sección a Binarios.
+4. Añade su fila al registro y su sección a Binarios; un proyecto derivado las escribe en su documento propio de `.readme/`, con prefijo menor que 90.
 
 Cada extensión la atiende un solo servidor: si dos plugins habilitados reclaman la misma, **Errors** muestra `LSP server "<nombre>" is not used for <extensión> files` para el que queda fuera.

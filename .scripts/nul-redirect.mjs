@@ -5,7 +5,8 @@
 // quoted NUL is still a target, but a NUL that is only an argument, or sits inside quoted text, is not. The command
 // is read as staging-reader.mjs walks it, so the redirections of a nested shell, as in bash -c '...', count too,
 // and so do the files tee writes, except those a PowerShell script or a .bat or .cmd file reads, where NUL is the
-// null device. It reads only the command's text.
+// null device. It reads only the command's text, and the scripts it names; a command that nests too deep, or loads too
+// many distinct scripts, to read throws, and the hook lets it run.
 
 import { walk } from './staging-reader.mjs';
 
@@ -13,7 +14,7 @@ const NUL = /(?:^|[\\/])nul$/i;
 const TEE = /^(?:.*[\\/])?tee(?:\.exe)?$/i;
 
 // The first redirection target or tee file of a command, read as a POSIX shell reads it, that names the file NUL, or
-// null. Throws when the command nests too deep to read.
+// null. Throws when the command nests too deep, or loads too many distinct scripts, to read.
 export function nulRedirect(command, { cwd }) {
   let found = null;
   const visit = ({ name, args = [], targets = [], powershell, batch }) => {

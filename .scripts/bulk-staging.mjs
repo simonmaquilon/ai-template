@@ -70,7 +70,7 @@ function bulkGit(args, fed, xargs, cwd) {
 
 // Whether a command, as text read with each of the given readings (true for
 // PowerShell) or as an argument list, stages or commits in bulk. Throws when
-// the command nests too deep to read.
+// the command nests too deep, or loads too many distinct scripts, to read.
 export function isBulk(command, { readings, cwd }) {
   const visit = ({ name, args, fed, xargs, cwd: dir }) => GIT.test(name) && bulkGit(args, fed, xargs, dir ?? cwd);
   if (Array.isArray(command)) return walk(command, { cwd, visit });

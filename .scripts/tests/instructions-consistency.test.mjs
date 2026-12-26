@@ -60,6 +60,19 @@ test('the Trivial level loads the modules routed for the files it edits and for 
   assert.ok(trivial.includes('| the modules routed for the files it edits and the commands it runs |'), trivial);
 });
 
+test('the routing entry of 01 and its scope line cover any .agents/template-* file, so editing the exceptions list loads it too', () => {
+  const entry = text('AGENTS.md').split('\n').find((line) => line.startsWith('- `01-meta-guidelines.md`:'));
+  const scope = module('01-meta-guidelines.md').split('\n')[2];
+  const uncovered = [['AGENTS.md entry', entry], ['scope line of 01', scope]].flatMap(([where, line]) => {
+    // Each path in backticks, read as a glob whose * stays inside one folder.
+    const globs = [...line.matchAll(/`([^`]+)`/g)]
+      .map(([, path]) => new RegExp(`^${path.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*')}$`));
+    return ['version', 'manifest.json', 'exceptions.json', 'any-other'].map((name) => `.agents/template-${name}`)
+      .filter((path) => !globs.some((glob) => glob.test(path))).map((path) => `${where}: ${path}`);
+  });
+  assert.deepEqual(uncovered, []);
+});
+
 test('the sandbox-exempt command is run alone in its exact form, and treated as blocked only after that', () => {
   const lines = rules(module('16-command-execution.md'));
   const [form] = lines.filter((line) => line.startsWith('- Run a command the client settings exempt from the sandbox alone'));

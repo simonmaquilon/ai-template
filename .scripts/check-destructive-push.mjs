@@ -5,8 +5,8 @@
 // asks for the user's confirmation. Claude Code gets that as a permission
 // decision on stdout; with --deny, which the Codex hook passes because Codex
 // does not support asking and would run the command, the reason goes to stderr
-// with exit status 2. A command nested too deep to read is asked about or
-// rejected the same way. A plain push, or a command without one, passes
+// with exit status 2. A command that cannot be read, because it nests too deep or loads too many distinct scripts, is
+// asked about or rejected the same way. A plain push, or a command without one, passes
 // silently. Commands are read as the staging hook reads them: shell-commands.mjs
 // splits the text as the shell would, so a commit message or an echoed mention
 // is never read as a command; PowerShell quoting applies when the client names

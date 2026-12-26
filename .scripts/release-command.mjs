@@ -4,7 +4,8 @@
 // { kind: 'push', all, specs, dir } for a push, where all marks --tags, --follow-tags, or --mirror and specs are the
 // refspecs that may name a tag as { src, dst, tag } (tag is the name after the word `tag`), or
 // { kind: 'release', tag, target, dir } for a release, dir being the folder the command runs in. A push that deletes,
-// and a refspec that deletes, are no finding. Throws when the command nests too deep to read.
+// and a refspec that deletes, are no finding. Throws when the command nests too deep, or loads too many distinct
+// scripts, to read.
 
 import { resolve } from 'node:path';
 import { GIT, gitSubcommand, walk } from './staging-reader.mjs';

@@ -6,7 +6,7 @@ Adapt the agent tooling once stack.md's Selected Stack is settled, or, with exis
 
 - Baseline skills are the ones `.readme/90-agent-skills.md` lists as the template's base; the template's rules and documents rely on them, so they are never retired, and retiring one is a deviation under `01`.
 - Stack-specific skills come from the optional catalog of `.readme/90-agent-skills.md`: propose the ones the Selected Stack, or the installed stack with existing code, uses, and `playwright-cli` only when the project adopts agent-operated browser verification.
-- Add one only after checking publisher, provenance, license, and maintenance (`06`), with the install command that catalog documents, after confirming its options with the pinned version's `--help`, as `node .scripts/run-pinned.mjs <package> --help` (`03`); then review the `allowed-tools` and hooks it brings and record accepted grants in the permissions table of `.readme/90-agent-skills.md`.
+- Add one only after checking publisher, provenance, license, and maintenance (`06`), with the install command that catalog documents, after confirming its options with the pinned version's `--help`, as `node .scripts/run-pinned.mjs <package> --help` (`03`); then review the `allowed-tools` and hooks it brings and record accepted grants in a permissions table in the project's own `.readme/` document, with a prefix below `90`, since `.readme/90-agent-skills.md` is sealed (`13`).
 - Keep one the stack does not use by writing in its stack.md skills Notes cell: `Kept by user decision on <YYYY-MM-DD>; the stack does not use it.`
 - Afterwards confirm that only that skill's folder and its `skills-lock.json` entry changed, and that `.claude/skills` is still a symlink. Never edit the lockfile by hand (`03`).
 - The launcher of the browser capability is exempt from the sandbox through `node .scripts/browser.mjs *` in `sandbox.excludedCommands` of the sealed `.claude/settings.json`, which serves nothing else and stays there whether or not the project adopts agent-operated browser verification, because a local file cannot remove entries of the shared one; this step neither removes nor adds it (`.readme/90-agent-skills.md`). The launcher that starts the application under observation is exempt the same way through `node .scripts/observe.mjs *`, with the `permissions.allow` entry `node .scripts/observe.mjs start` and its PowerShell twin, which stay for the same reason.
@@ -34,7 +34,7 @@ Adapt the agent tooling once stack.md's Selected Stack is settled, or, with exis
 ## Language servers
 
 - TypeScript and JavaScript: the plugin is enabled and stays, because the template's `.scripts/` are JavaScript. Offer `node .scripts/run-pinned.mjs --install typescript-language-server typescript`, which installs globally on the machine, after consent.
-- Another language: follow "Añadir otro servidor" in `.readme/93-agent-language-servers.md`, with its stack.md Project Tooling row. Codex has no language-server support.
+- Another language: follow "Añadir otro servidor" in `.readme/93-agent-language-servers.md`, with its stack.md Project Tooling row, and write its registry row and Binarios section in the project's own `.readme/` document, with a prefix below `90` (`13`). Codex has no language-server support.
 
 ## Notices only
 

@@ -113,7 +113,7 @@ function pushReason(args, env, text, dirs) {
 
 // The reason a command, as text read with each of the given readings (true for
 // PowerShell) or as an argument list, runs a destructive push, or null. Throws
-// when the command nests too deep to read.
+// when the command nests too deep, or loads too many distinct scripts, to read.
 export function destructivePush(command, { readings, cwd }) {
   let reason = null;
   const text = [command ?? []].flat().join(' ');

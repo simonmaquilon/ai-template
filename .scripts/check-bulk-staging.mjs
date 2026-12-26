@@ -2,7 +2,7 @@
 // Enforces the staging rule of 12-version-control.md before a shell command
 // runs: it reads the agent client's hook input and rejects, with exit status 2
 // and the reason on stderr, a command that bulk-staging.mjs finds staging or
-// committing in bulk, or one that nests too deep to read. shell-commands.mjs
+// committing in bulk, or one that nests too deep, or loads too many distinct scripts, to read. shell-commands.mjs
 // splits the command as the shell would, so a commit message, an echoed
 // mention, or a comment is never read as a command, while a command
 // substitution inside it, which the shell runs, is checked. PowerShell quoting

@@ -71,7 +71,7 @@ Before the first edit, state the change's level in one line.
 
 Before acting, load only the modules in `.agents/instructions/` whose condition matches.
 
-- `01-meta-guidelines.md`: before editing `AGENTS.md`, an instruction module, a primary-reference or root `README.md` skeleton, template-owned `.readme/` documents, or `.agents/template-version`.
+- `01-meta-guidelines.md`: before editing `AGENTS.md`, an instruction module, a primary-reference or root `README.md` skeleton, template-owned `.readme/` documents, or an `.agents/template-*` file.
 - `02-change-workflow.md`: before planning or editing a normal or risk change, and whenever its criteria, contracts, or scope must change.
 - `03-code-authoring.md`: before writing or modifying code, placing new files, or running repository commands or local services in a normal or risk change.
 - `04-validation-and-testing.md`: before validating or testing a normal or risk change, before debugging or reviewing, and whenever a check fails.

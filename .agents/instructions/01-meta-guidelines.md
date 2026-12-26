@@ -1,6 +1,6 @@
 # Meta Guidelines
 
-Read before editing `AGENTS.md`, an instruction module, a primary-reference or root `README.md` skeleton, template-owned `.readme/` documents, or `.agents/template-version`.
+Read before editing `AGENTS.md`, an instruction module, a primary-reference or root `README.md` skeleton, template-owned `.readme/` documents, or an `.agents/template-*` file.
 
 - Keep persistent agent rules in `AGENTS.md`, which holds the primary references, the core rules every request needs, and the routing table, and in the modules under `.agents/instructions/`.
 - Give every module a routing entry in `AGENTS.md`, as an unindented list item, that states only when to load it, matching the module's scope line.

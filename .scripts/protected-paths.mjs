@@ -99,7 +99,8 @@ function written(name, args, powershell) {
 }
 
 // The first protected path a command writes, as listed, or null. `readings` lists the PowerShell readings to try, true
-// for PowerShell; gitBash says that Git Bash on Windows runs the POSIX readings. Throws when it nests too deep to read.
+// for PowerShell; gitBash says that Git Bash on Windows runs the POSIX readings. Throws when it nests too deep, or
+// loads too many distinct scripts, to read.
 export function shellWrites(command, { readings, cwd, root, paths, gitBash = false }) {
   const real = (path) => { try { return realTarget(path); } catch { return resolve(path); } };
   const places = paths.map((path) => [path, fold(real(join(root, path)))]);

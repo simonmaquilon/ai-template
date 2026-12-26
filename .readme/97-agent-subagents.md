@@ -8,6 +8,8 @@ Dos datos de los clientes completan esas reglas. Entre lo que un subagente no pu
 
 ## Registro
 
+Un proyecto derivado, donde este archivo está sellado, anota sus agentes propios y los niveles que asigne de otro modo en un documento propio de `.readme/`, con prefijo menor que 90, como fija [Tooling de agentes](../.agents/instructions/13-agent-tooling.md).
+
 | Agente | Cliente | Nivel | Uso | Modelo | Esfuerzo |
 | --- | --- | --- | --- | --- | --- |
 | `copilot-haiku` | Claude Code | rápido (`fast`) | Pasos definidos y de bajo riesgo con un resultado comprobable, como búsquedas, pruebas conocidas, ediciones detalladas en el encargo y operaciones de control de versiones autorizadas | el que fija `.claude/agents/copilot-haiku.md` | el que fija ese archivo |

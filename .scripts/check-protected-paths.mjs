@@ -8,8 +8,8 @@
 // asks for the user's confirmation, as a permission decision on stdout for Claude Code; with --deny, which the Codex
 // hook passes because Codex does not support asking, the reason goes to stderr with exit status 2. A command that
 // does not write one passes silently, and so does a project whose settings file is missing or lists none; a settings
-// file it cannot read, or a command nested too deep to read, asks or rejects the same way. With --powershell, which
-// the Codex hook passes on Windows, the command is read both ways. Otherwise, a command that passes first leaves a
+// file it cannot read, or a command that nests too deep, or loads too many distinct scripts, to read, asks or rejects
+// the same way. With --powershell, which the Codex hook passes on Windows, the command is read both ways. Otherwise, a command that passes first leaves a
 // fingerprint of the protected paths under .temp/protected-paths/, and with --after, which Claude Code registers for
 // PostToolUse and for PostToolUseFailure, since a command that exits with an error fires only the latter, the hook
 // compares it with the paths as they are and, when any changed by any means, tells the model, as additional context,
