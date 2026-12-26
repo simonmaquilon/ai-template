@@ -6,8 +6,9 @@
 // (release-target.mjs). A commit whose CI passed, or that has no active workflow, passes silently; one whose CI is
 // pending, failed, missing, or unverified gets the user's confirmation as a permission decision on stdout in Claude
 // Code, or, with --deny, which the Codex hook passes because Codex does not support asking, its reason on stderr with
-// exit status 2. Any other command, a command in another repository than the maintained template, and a command too
-// nested to read, which the push hook already asks about or rejects, pass silently without starting gh.
+// exit status 2. A command nested too deep, or with too many loads, to read is asked about or rejected the same way,
+// without starting gh, since it may hide a release that the push hook, which follows no cd, reads and lets through. Any
+// other command, and a command in another repository than the maintained template, pass silently without starting gh.
 
 import { releaseCommands } from './release-command.mjs';
 import { ciState } from './release-ci.mjs';
@@ -27,27 +28,33 @@ const readings = input?.tool_name === 'PowerShell' ? [true] : process.argv.inclu
 const cwd = typeof input?.cwd === 'string' ? input.cwd : process.cwd();
 const text = [input?.tool_input?.command ?? []].flat().join(' ');
 
-let findings = [];
+let findings = null;
 try {
   findings = releaseCommands(input?.tool_input?.command, { readings, cwd });
 } catch {
-  // Too nested to read: the destructive-push hook asks or rejects it.
+  // The command could not be read, so it may hide a release: findings stays null, and the hook asks or rejects it.
 }
 
-if (findings.length > 0 && governed(text, cwd) && enterRepositoryRoot() && maintainedTemplate().maintained) {
+// Why the command needs the user's confirmation, or null when it does not.
+function reason() {
+  if (!findings) return '12-version-control.md: the release guard could not read this command; split it into simpler commands.';
   const states = new Map();
   for (const { kind, name, sha } of releaseTargets(findings)) {
     if (!states.has(sha)) states.set(sha, sha ? ciState(sha) : 'unknown');
     const state = states.get(sha);
     if (!(state in CASES)) continue;
     const what = kind === 'release' ? `gh release create publishes release ${name}` : `this git push publishes ${name ? `tag ${name}` : 'tags'}`;
-    const message = `12-version-control.md: ${what} (commit ${sha ? sha.slice(0, 7) : 'unresolved'}), but the CI of that commit ${CASES[state]}; ` +
+    return `12-version-control.md: ${what} (commit ${sha ? sha.slice(0, 7) : 'unresolved'}), but the CI of that commit ${CASES[state]}; ` +
       'wait for the CI to pass or get the user\'s explicit authorization.';
-    if (process.argv.includes('--deny')) {
-      console.error(message);
-      process.exit(2);
-    }
-    console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: message } }));
-    break;
   }
+  return null;
+}
+
+if (findings?.length !== 0 && governed(text, cwd) && enterRepositoryRoot() && maintainedTemplate().maintained) {
+  const message = reason();
+  if (message && process.argv.includes('--deny')) {
+    console.error(message);
+    process.exit(2);
+  }
+  if (message) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'ask', permissionDecisionReason: message } }));
 }

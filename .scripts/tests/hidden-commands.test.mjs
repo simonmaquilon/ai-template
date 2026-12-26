@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { isBulk } from '../bulk-staging.mjs';
 import { hookFor, makeRepo, runClientHook } from './support.mjs';
 
 // Commands whose bulk staging sits in a git alias, a script file, or a make
@@ -13,6 +14,14 @@ const CASES = [
   ['make -Csub nested', 2], ['make gated', 2], ['bash loop.sh', 0], ['make release', 0], ['make sweep-all', 2],
   ['bash -euo pipefail -c "git add -A"', 2],
 ];
+
+test('a makefile variable that holds $(MAKE), MAKE itself included, does not run the default target of the makefile', (t) => {
+  const repo = makeRepo(t);
+  repo.write('Makefile', 'all:\n\tgit add -A\nSUBMAKE = $(MAKE) -C sub\nnested:\n\t$(SUBMAKE) safe\n');
+  repo.write('self.mk', 'MAKE := $(MAKE) -s\nnested:\n\t$(MAKE) -C sub safe\n');
+  const bulk = (command) => isBulk(command, { readings: [false], cwd: repo.dir });
+  assert.deepEqual(['make', 'make nested', 'make -f self.mk nested'].map(bulk), [true, false, false]);
+});
 
 for (const client of ['claude', 'codex']) {
   test(`${client}: the staging guard checks what aliases, script files, and make targets run`, (t) => {

@@ -8,12 +8,12 @@
 
 import { tmpdir } from 'node:os';
 import { isAbsolute, posix, sep } from 'node:path';
+import { baseName } from './hook-support.mjs';
 import { commands } from './shell-commands.mjs';
 
 const TEMP_VARIABLE = /^(?:\$\{?(?:TMPDIR|TMP|TEMP)\}?|\$env:(?:TMPDIR|TMP|TEMP)|%(?:TMPDIR|TMP|TEMP)%)(?:[\\/]|$)/i;
 const ASSIGNMENT = /^[A-Za-z_]\w*=/;
 const TEE = /^(?:.*[\\/])?(?:tee|Tee-Object)(?:\.exe)?$/i;
-const MKTEMP = /^(?:.*[\\/])?mktemp(?:\.exe)?$/i;
 
 // The Windows path a word of a Git Bash command names, or the word itself: Git Bash mounts the user's temporary
 // folder at /tmp and each drive at /<letter>. It finds the mount after normalizing the path and whatever the letter
@@ -55,7 +55,7 @@ function created(words, temp) {
   const [name, ...args] = words.slice(start);
   if (/^New-TemporaryFile$/i.test(name ?? '')) return name;
   if (TEE.test(name ?? '')) return args.find((arg) => !arg.startsWith('-') && temp(arg)) ?? null;
-  return MKTEMP.test(name ?? '') && temp(mktempPlace(args, tmpdir)) ? [name, ...args].join(' ') : null;
+  return baseName(name ?? '') === 'mktemp' && temp(mktempPlace(args, tmpdir)) ? [name, ...args].join(' ') : null;
 }
 
 // The paths a command names as written, in every reading: the targets of > and >>, the files tee or Tee-Object writes,

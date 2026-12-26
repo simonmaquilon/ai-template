@@ -10,10 +10,10 @@
 
 import { lstatSync, readdirSync } from 'node:fs';
 import { relative } from 'node:path';
-import { toPosix } from './hook-support.mjs';
+import { foldName, toPosix } from './hook-support.mjs';
 import { MANIFEST, TEMPLATE_ONLY, readText } from './template-files.mjs';
 import { sealGuard } from './template-seal.mjs';
-import { foldName, realTarget, within } from './write-scope.mjs';
+import { realTarget, within } from './write-scope.mjs';
 
 // The template-only paths, in lower case, that an entry of sandbox.excludedCommands or permissions.allow in the
 // project's .claude/settings.json names in its text, read on every call; none when the file is missing or not JSON.

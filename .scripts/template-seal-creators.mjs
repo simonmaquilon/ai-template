@@ -6,7 +6,7 @@
 // PowerShell reading cp and mv are Copy-Item and Move-Item, as the cmdlets of Windows, and the programs of the system
 // elsewhere, so what the cmdlet, GNU, and BSD readings find counts together. It reads only the command's text.
 
-import { baseName } from './protected-paths.mjs';
+import { baseName } from './hook-support.mjs';
 import { commandOperands, copied, destinations } from './shell-option-values.mjs';
 
 const COPIERS = new Set(['mv', 'cp', 'install', 'ln']);

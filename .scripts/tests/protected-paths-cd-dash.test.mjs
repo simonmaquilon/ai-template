@@ -21,6 +21,22 @@ for (const command of UNKNOWN) {
   }
 }
 
+test('a cd inside a project script named as a wrapper does not move the command after it', (t) => {
+  const repo = project(t);
+  repo.write('tools/env', '#!/bin/sh\ncd /\n');
+  assert.equal(run('./tools/env rm .scripts/x', repo), '.scripts');
+});
+
+test('a .ps1 file run by path moves the command after it when PowerShell runs it, and not from another shell or pwsh', (t) => {
+  const repo = project(t);
+  repo.write('go.ps1', 'Set-Location web\n');
+  const powershell = (command) => shellWrites(command, { readings: [true], cwd: repo.dir, root: repo.dir, paths: PROTECTED });
+  assert.equal(powershell('./go.ps1; rm ../.scripts/x'), '.scripts');
+  assert.equal(powershell('./go.ps1; rm .scripts/x'), null);
+  assert.equal(powershell('pwsh -File go.ps1; rm .scripts/x'), '.scripts');
+  assert.equal(run('./go.ps1; rm .scripts/x', repo), '.scripts');
+});
+
 test(`"${ROOTED}" still judges the path anchored at the project folder`, (t) => assert.equal(run(ROOTED, project(t)), '.scripts', ROOTED));
 for (const client of ['claude', 'codex']) {
   test(`${client}: the protected-paths hook stops "${ROOTED}"`, (t) => {

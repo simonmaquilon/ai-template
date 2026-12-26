@@ -4,12 +4,12 @@
 // to PowerShell with -File, or from a here-document; a script file sourced or
 // run by path; and the recipe lines of the make targets invoked, prerequisites
 // included. Each function returns the scripts to check as { script, powershell }
-// pairs and only reads; a file or make target already read in the same walk,
+// pairs and only reads; a file or make target that seen holds as already read,
 // a file it cannot read, or one over MAX_BYTES yields nothing.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { git } from './hook-support.mjs';
+import { baseName, git } from './hook-support.mjs';
 
 const MAX_BYTES = 1024 * 1024;
 const MAKEFILES = ['GNUmakefile', 'makefile', 'Makefile'];
@@ -29,7 +29,7 @@ function read(path) {
   }
 }
 
-// Whether key was already read in this walk, marking it read otherwise.
+// Whether seen holds key as already read, marking it read otherwise.
 function repeated(seen, key) {
   if (seen.has(key)) return true;
   seen.add(key);
@@ -50,7 +50,7 @@ export function aliasScripts(globals, subcommand, rest, cwd) {
 
 // The script a shell runs: after -c or -Command, from a file, or from input.
 export function shellScripts(name, args, bodies, cwd, seen) {
-  const powershell = /pwsh|powershell/i.test(name);
+  const powershell = ['pwsh', 'powershell'].includes(baseName(name));
   let file = null;
   for (let i = 0; i < args.length && file === null; i++) {
     const arg = args[i];
@@ -64,11 +64,16 @@ export function shellScripts(name, args, bodies, cwd, seen) {
   return [...bodies.map((script) => ({ script, powershell })), ...(file ? fileScripts('source', [file], cwd, seen) : [])];
 }
 
-// The file a command sources, or the command itself when run by its path.
-export function fileScripts(name, args, cwd, seen) {
+// The path of the file a command sources, or of the command itself when run by its path, or null.
+export function filePath(name, args, cwd) {
   const path = name === 'source' || name === '.' ? args[0] : /[\\/]/.test(name) ? name : null;
-  const full = path ? resolve(cwd, path.replace(/\\/g, '/')) : null;
-  const text = full && !repeated(seen, full) ? read(full) : null;
+  return path ? resolve(cwd, path.replace(/\\/g, '/')) : null;
+}
+
+// The text of that file.
+export function fileScripts(name, args, cwd, seen) {
+  const path = filePath(name, args, cwd);
+  const text = path && !repeated(seen, path) ? read(path) : null;
   return text === null ? [] : [{ script: text, powershell: /\.ps1$/i.test(path), batch: /\.(?:bat|cmd)$/i.test(path) }];
 }
 
@@ -121,7 +126,9 @@ export function makeScripts(args, cwd, seen) {
   };
   const visited = new Set();
   for (const target of targets.length > 0 ? targets : [first]) visit(target, visited);
-  // Make expands its variables, and $$ into $, before the shell sees a line.
-  const expand = (line) => line.replace(/\$\$/g, '\0').replace(/\$[({]([\w.-]+)[)}]/g, (text, name) => variables.get(name) ?? name).replace(/\0/g, '$');
+  // Make expands its variables, and $$ into $, before the shell sees a line. A $(MAKE) the makefile does not define, also
+  // one inside a variable, stays as ${MAKE}, which names no program, since the folder its -C names is not followed.
+  const expand = (line) => line.replace(/\$\$/g, '\0').replace(/\$[({]([\w.-]+)[)}]/g, (text, name) => variables.get(name) ?? (name === 'MAKE' ? text : name))
+    .replaceAll('$(MAKE)', '${MAKE}').replace(/\0/g, '$');
   return lines.length > 0 ? [{ script: lines.map(expand).join('\n'), powershell: false }] : [];
 }

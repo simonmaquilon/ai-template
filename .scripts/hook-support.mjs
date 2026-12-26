@@ -1,7 +1,8 @@
 // Shared runtime for the repository's hook scripts, which must behave the same
 // on every supported operating system: reading the agent client's hook input,
-// running git without a shell, locating the repository root, and writing paths
-// with forward slashes, the form git reads and prints on every system.
+// running git without a shell, locating the repository root, writing paths with
+// forward slashes, the form git reads and prints on every system, and comparing
+// file and program names as the disk that holds them may.
 
 import { spawnSync } from 'node:child_process';
 import { statSync } from 'node:fs';
@@ -102,3 +103,12 @@ export function enterRepositoryRoot() {
 export function toPosix(path) {
   return path.split(sep).join('/');
 }
+
+// A name as APFS compares it where it ignores letter case. Lower case alone misses names it reads as one, since the long
+// s is s there, a sharp s is ss, and a ligature is its letters, so the text goes through upper case too; all but the
+// dotless i, which APFS tells apart from i and whose upper case is I. NTFS tells these letters apart, and the guards
+// block them there all the same, as a precaution. ASCII text only turns to lower case.
+export const foldName = (text) => text.normalize('NFD').toLowerCase().replace(/[^ı]+/g, (part) => part.toUpperCase().toLowerCase());
+
+// The program a command name runs, whatever its folder, its .exe ending, or its spelling.
+export const baseName = (name) => foldName(name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, ''));

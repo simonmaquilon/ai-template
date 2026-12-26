@@ -3,10 +3,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fakeGh, withEnv } from './fake-gh.mjs';
-import { ROOT, hookFor, makeRepo, run, runClientHook } from './support.mjs';
+import { ROOT, hookFor, makeRepo, runClientHook } from './support.mjs';
 import { commit, template } from './template-manifest-fixture.mjs';
 
-const SCRIPT = join(ROOT, '.scripts', 'check-release-ci.mjs');
 const ACTIVE = [{ name: 'ci', state: 'active' }];
 const STATES = {
   pending: [{ runs: [{ status: 'in_progress', conclusion: '' }] }, 'is still running'],
@@ -110,12 +109,29 @@ for (const client of ['claude', 'codex']) {
   });
 }
 
-test('the hook leaves a command too nested to read to the destructive-push hook', (t) => {
-  const gh = fakeGh(t, STATES.pending[0]);
-  const input = JSON.stringify({ tool_input: { command: `${'echo "$('.repeat(4000)}x${')"'.repeat(4000)}` } });
-  for (const args of [['--hook'], ['--hook', '--deny']]) assertSilent(withEnv(gh.vars, () => run(process.execPath, [SCRIPT, ...args], { input })), `${args}`);
-  assert.deepEqual(gh.calls(), []);
-});
+// Commands that hide a tag push behind what the hook cannot read. The push hook reads the first one, since it follows no cd.
+const UNREADABLE = {
+  'too many loads': `${Array.from({ length: 1001 }, (_, i) => `bash -c 'cd $X${i}; source env.sh'`).join('; ')}; git push --tags`,
+  'too much nesting': `${'eval '.repeat(9)}git push --tags`,
+};
+
+for (const client of ['claude', 'codex']) {
+  for (const [kind, command] of Object.entries(UNREADABLE)) {
+    test(`${client}: a command with ${kind} to read is asked about or blocked in the maintained template, even when the CI passed`, (t) => {
+      const repo = project(t);
+      assertAsked(client, fire(client, repo, fakeGh(t, GREEN.passed), command), /^12-version-control\.md: .*could not read this command/);
+    });
+  }
+
+  test(`${client}: a command that cannot be read passes in silence in another repository, on its own or nested in the template`, (t) => {
+    const gh = fakeGh(t, STATES.pending[0]);
+    for (const [kind, command] of Object.entries(UNREADABLE)) assertSilent(fire(client, makeRepo(t), gh, command), kind);
+    const repo = project(t);
+    assert.equal(repo.git('init', '-q', 'nested').status, 0);
+    assertSilent(fire(client, repo, gh, UNREADABLE['too much nesting'], { cwd: join(repo.dir, 'nested') }), 'nested');
+    assert.deepEqual(gh.calls(), []);
+  });
+}
 
 test('claude: the hook matches the three shell tools and runs without --deny; codex adds --deny, and --powershell on Windows', () => {
   const settings = JSON.parse(readFileSync(join(ROOT, '.claude', 'settings.json'), 'utf8'));

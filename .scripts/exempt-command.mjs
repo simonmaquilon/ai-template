@@ -2,16 +2,18 @@
 // (16-command-execution.md): which simple commands it holds and which forms keep it confined even when every
 // command matches an exemption. Those forms are a redirection other than one that only duplicates a descriptor, as
 // 2>&1 does, a pipe, chaining with && || ; & or a line end, a leading variable assignment, a cd, pushd or popd, a
-// sudo, eval or xargs prefix, a command substitution, a subshell and a control block, whose keywords (if, then, do,
-// {, !...) are removed from the start of a command (.readme/91-agent-sandbox.md, "Claude Code"), plus the two of
-// exempt-shapes.mjs. Quoted text, escaped characters, comments and here-document bodies are not commands or operators.
+// sudo, eval or xargs prefix, the two programs under any folder and spelling of their name (baseName), a command
+// substitution, a subshell and a control block, whose keywords (if, then, do, {, !...) are removed from the start of a
+// command (.readme/91-agent-sandbox.md, "Claude Code"), plus the two of exempt-shapes.mjs. Quoted text, escaped
+// characters, comments and here-document bodies are not commands or operators.
 
 import { expand, leavesTree, remember } from './exempt-shapes.mjs';
+import { baseName } from './hook-support.mjs';
 import { HEREDOC, readBodies } from './shell-spans.mjs';
 
 const ENV = /^[A-Za-z_][A-Za-z0-9_]*=/;
 const DIRECTORY = new Set(['cd', 'pushd', 'popd']);
-const PREFIXES = new Set(['sudo', 'eval', 'xargs']);
+const PREFIXES = new Set(['sudo', 'xargs']);
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '{', '!']);
 const FD_DUP = /^[&](?:\d+|-)/;
 
@@ -57,7 +59,7 @@ export function splitCommand(text, { powershell = false } = {}) {
     strip((first) => ENV.test(first) && assigned.push(first), 'env');
     if (rest.length === 0 || rest[0] === 'export') remember(vars, rest.length === 0 ? assigned : rest);
     const evaluated = rest[0] === 'eval';
-    strip((first) => PREFIXES.has(first), 'prefix');
+    strip((first) => first === 'eval' || (!ENV.test(first) && PREFIXES.has(baseName(first))), 'prefix');
     const named = expand(rest[0] ?? '', vars);
     if (named !== null) {
       rest[0] = named;

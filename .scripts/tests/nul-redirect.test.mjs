@@ -8,10 +8,11 @@ import { ROOT, WINDOWS, hookFor, makeRepo, runClientHook } from './support.mjs';
 const DENIED = ['dir 2>NUL', 'echo hi > nul', 'make &>NUL', 'make >>NUL', 'make > Nul 2>&1', 'x 2> NUL; ls', 'x > "NUL"', "x >'nul'",
   'x 2>NUL 1>&2', 'a | b 2>nul', 'x > ./NUL', 'x > out/NUL', 'bash -c "x 2>NUL"', 'x > /dev/null 2>NUL', '>NUL', 'echo a\necho b > NUL',
   'if x; then y 2>NUL; fi', 'x $(y 2>NUL)', 'cat <<EOF > NUL\nbody\nEOF', 'x | tee NUL', 'x | tee -a nul', 'x 2>&1 | tee ./Nul', 'x >| NUL',
-  'x >& nul'];
+  'x >& nul', 'x | xargs echo > NUL', 'x | /usr/bin/xargs echo 2>NUL', 'x | xargs git add 2>NUL'];
 const ALLOWED = ['echo NUL', 'grep NUL file.txt', 'x > NULL', 'x > nul.txt', 'x > x/NULfoo', 'x > /dev/null', 'x 2>/dev/null', 'x &>/dev/null',
   'echo "x > NUL"', "echo 'dir 2>NUL'", 'cat < NUL', 'x > null', 'x > NUL/out.txt', 'x > MENUL', 'git commit -m "redirect to NUL"', 'echo nul # > nul',
-  'pwsh -c "x 2>NUL"', 'powershell -Command "x > NUL"', 'x | tee nul.log', 'x | tee NULL', 'x >&2', 'x 2>&1', 'x >| out.txt', 'x >& log.txt', ''];
+  'pwsh -c "x 2>NUL"', 'powershell -Command "x > NUL"', 'x | tee nul.log', 'x | tee NULL', 'x >&2', 'x 2>&1', 'x >| out.txt', 'x >& log.txt', '',
+  'x | xargs echo NUL', 'x | xargs echo 2>/dev/null', 'pwsh -c "xargs echo 2>NUL"'];
 
 // A command nested so deep that the shell reader gives up.
 let nested = 'x 2>NUL';

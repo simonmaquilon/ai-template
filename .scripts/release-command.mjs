@@ -85,17 +85,16 @@ function readRelease(args, dir) {
 // The findings of a command, as text read with each reading (true for PowerShell) or as an argument list.
 export function releaseCommands(command, { readings, cwd }) {
   const found = [];
-  let here = cwd;
-  const visit = ({ name, args, cwd: dir }) => {
+  const visit = ({ name, args, cwd: dir, shell }) => {
     if (CHANGES_DIRECTORY.test(name)) {
       const target = args.find((arg) => !arg.startsWith('-'));
-      if (target) here = resolve(dir ?? cwd, target);
+      if (target) shell.dir = resolve(dir ?? cwd, target);
     } else if (GIT.test(name)) {
       const { index, options } = gitSubcommand(args);
-      const base = options.filter(([option]) => option === '-C').reduce((from, [, path]) => resolve(from, path), here);
+      const base = options.filter(([option]) => option === '-C').reduce((from, [, path]) => resolve(from, path), shell.dir);
       if (args[index] === 'push') found.push(readPush(args.slice(index + 1), base));
     } else if (GH.test(name)) {
-      found.push(readRelease(args, here));
+      found.push(readRelease(args, shell.dir));
     }
     return false;
   };

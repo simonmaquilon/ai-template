@@ -7,10 +7,9 @@
 // a guess. Everything here reads from the repository root.
 
 import { lstatSync, readFileSync } from 'node:fs';
-import { git } from './hook-support.mjs';
+import { foldName, git } from './hook-support.mjs';
 import { MANIFEST, PROJECT_OWNED, TEMPLATE_MARKERS, VERSION_FILE, isTemplateCheckout, listed, parseManifest, readText, safePath }
   from './template-files.mjs';
-import { foldName } from './write-scope.mjs';
 
 export const EXCEPTIONS = '.agents/template-exceptions.json';
 export const ADOPTING = '.temp/template-adoption';

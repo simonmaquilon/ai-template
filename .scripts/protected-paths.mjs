@@ -27,9 +27,10 @@
 // one, and what a program writes by itself are not seen. It reads only the command's text.
 
 import { isAbsolute, join, posix, resolve, sep } from 'node:path';
+import { baseName, foldName } from './hook-support.mjs';
 import { commandOperands, destinations, operands, sedFiles } from './shell-option-values.mjs';
 import { GIT, gitSubcommand, walk } from './staging-reader.mjs';
-import { foldName, realTarget } from './write-scope.mjs';
+import { realTarget } from './write-scope.mjs';
 import { fromGitBash } from './write-scope-shell.mjs';
 
 const RULE = /^Edit\((.+)\)$/;
@@ -45,7 +46,6 @@ const COPY_CMDLETS = new Set(['copy', 'copy-item', 'cpi']);
 const SED = new Set(['sed', 'gsed']);
 const GIT_WRITES = new Set(['checkout', 'restore', 'rm', 'mv', 'clean']);
 const fold = process.platform === 'linux' ? (path) => path : foldName;
-export const baseName = (name) => foldName(name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, ''));
 
 // One path relative to the root from a rule's text, or null. An Edit rule counts a leading / from the root; in the
 // sandbox it is an absolute path. Claude Code also matches a bare Edit rule below the current folder, and a deny rule of
@@ -104,7 +104,6 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
   const real = (path) => { try { return realTarget(path); } catch { return resolve(path); } };
   const places = paths.map((path) => [path, fold(real(join(root, path)))]);
   let found = null;
-  let dir = cwd;
   // The folder a word leads to, or null when it is relative to a folder not known, or only known up to a glob or variable.
   const locate = (word, powershell, from) => {
     if (typeof word !== 'string' || word.startsWith('~')) return null;
@@ -123,14 +122,14 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
     return found ? resolve(found) : null;
   };
   const inside = (path, place) => path === place || path.startsWith(place + sep);
-  const visit = ({ name, args, targets = [], powershell }) => {
-    let from = dir;
+  const visit = ({ name, args, targets, powershell, shell }) => {
+    let from = shell.dir;
     let words = written(name, args, powershell);
     if (CD.test(name.toLowerCase())) {
       const [target = ''] = operands(args);
-      dir = target === '-' ? null : folder(target, powershell, dir);
+      shell.dir = target === '-' ? null : folder(target, powershell, from);
     } else if (GIT.test(name)) {
-      ({ dir: from, words } = gitWrites(args, dir, (path, base) => folder(path, powershell, base)));
+      ({ dir: from, words } = gitWrites(args, from, (path, base) => folder(path, powershell, base)));
     }
     for (const word of [...targets, ...words]) {
       const path = locate(word, powershell, from);
@@ -140,11 +139,6 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
     return found !== null;
   };
   if (Array.isArray(command)) walk(command, { cwd, visit });
-  else {
-    readings.some((powershell) => {
-      dir = cwd;
-      return walk(String(command ?? ''), { powershell, cwd, visit });
-    });
-  }
+  else readings.some((powershell) => walk(String(command ?? ''), { powershell, cwd, visit }));
   return found;
 }
