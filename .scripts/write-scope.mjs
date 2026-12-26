@@ -62,6 +62,12 @@ export function within(root, path) {
   return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
 }
 
+// A name as APFS compares it where it ignores letter case. Lower case alone misses names it reads as one, since the long
+// s is s there, a sharp s is ss, and a ligature is its letters, so the text goes through upper case too; all but the
+// dotless i, which APFS tells apart from i and whose upper case is I. NTFS tells these letters apart, and the guards
+// block them there all the same, as a precaution. ASCII text only turns to lower case.
+export const foldName = (text) => text.normalize('NFD').toLowerCase().replace(/[^ı]+/g, (part) => part.toUpperCase().toLowerCase());
+
 const readJson = (path) => {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));

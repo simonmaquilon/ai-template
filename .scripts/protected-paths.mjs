@@ -29,7 +29,7 @@
 import { isAbsolute, join, posix, resolve, sep } from 'node:path';
 import { commandOperands, destinations, operands, sedFiles } from './shell-option-values.mjs';
 import { GIT, gitSubcommand, walk } from './staging-reader.mjs';
-import { realTarget } from './write-scope.mjs';
+import { foldName, realTarget } from './write-scope.mjs';
 import { fromGitBash } from './write-scope-shell.mjs';
 
 const RULE = /^Edit\((.+)\)$/;
@@ -44,8 +44,8 @@ const LAST = new Set(['cp', 'install', 'ln']);
 const COPY_CMDLETS = new Set(['copy', 'copy-item', 'cpi']);
 const SED = new Set(['sed', 'gsed']);
 const GIT_WRITES = new Set(['checkout', 'restore', 'rm', 'mv', 'clean']);
-const fold = process.platform === 'linux' ? (path) => path : (path) => path.toLowerCase();
-export const baseName = (name) => name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, '').toLowerCase();
+const fold = process.platform === 'linux' ? (path) => path : foldName;
+export const baseName = (name) => foldName(name.replace(/^.*[\\/]/, '').replace(/\.exe$/i, ''));
 
 // One path relative to the root from a rule's text, or null. An Edit rule counts a leading / from the root; in the
 // sandbox it is an absolute path. Claude Code also matches a bare Edit rule below the current folder, and a deny rule of
@@ -134,8 +134,8 @@ export function shellWrites(command, { readings, cwd, root, paths, gitBash = fal
     }
     for (const word of [...targets, ...words]) {
       const path = locate(word, powershell, from);
-      const hit = path ? places.find(([, place]) => inside(fold(real(path)), place)) : null;
-      found ??= hit?.[0] ?? null;
+      const target = path ? fold(real(path)) : null;
+      if (target) found ??= places.find(([, place]) => inside(target, place))?.[0] ?? null;
     }
     return found !== null;
   };

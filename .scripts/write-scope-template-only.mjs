@@ -13,7 +13,7 @@ import { relative } from 'node:path';
 import { toPosix } from './hook-support.mjs';
 import { MANIFEST, TEMPLATE_ONLY, readText } from './template-files.mjs';
 import { sealGuard } from './template-seal.mjs';
-import { realTarget, within } from './write-scope.mjs';
+import { foldName, realTarget, within } from './write-scope.mjs';
 
 // The template-only paths, in lower case, that an entry of sandbox.excludedCommands or permissions.allow in the
 // project's .claude/settings.json names in its text, read on every call; none when the file is missing or not JSON.
@@ -21,8 +21,8 @@ function exempted() {
   try {
     const { sandbox, permissions } = JSON.parse(readText('.claude/settings.json'));
     const entries = [...(sandbox?.excludedCommands ?? []), ...(permissions?.allow ?? [])];
-    const texts = entries.filter((entry) => typeof entry === 'string').map((entry) => entry.toLowerCase());
-    return TEMPLATE_ONLY.map((entry) => entry.toLowerCase()).filter((path) => texts.some((text) => text.includes(path)));
+    const texts = entries.filter((entry) => typeof entry === 'string').map(foldName);
+    return TEMPLATE_ONLY.map(foldName).filter((path) => texts.some((text) => text.includes(path)));
   } catch {
     return [];
   }
@@ -38,7 +38,10 @@ export function reservedWrite(paths, project) {
   // The seal guards the manifest, which no project owns or excepts, as a sealed file in just those states.
   if (sealGuard(MANIFEST) !== 'sealed') return null;
   const reserved = exempted();
-  return inside.find((path) => reserved.some((entry) => path.toLowerCase().startsWith(entry))) ?? null;
+  return inside.find((path) => {
+    const folded = foldName(path);
+    return reserved.some((entry) => folded.startsWith(entry));
+  }) ?? null;
 }
 
 // The paths of the project root, as written on disk, that a write would reserve and that exist: for each reserved
@@ -56,7 +59,7 @@ export function reservedOnDisk() {
     try {
       names = readdirSync(folder || '.');
     } catch {}
-    found.push(...names.filter((name) => name.toLowerCase().startsWith(entry.slice(slash))).map((name) => folder + name));
+    found.push(...names.filter((name) => foldName(name).startsWith(entry.slice(slash))).map((name) => folder + name));
   }
   return [...new Set(found)].sort();
 }
