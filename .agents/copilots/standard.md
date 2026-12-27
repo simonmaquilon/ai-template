@@ -1,22 +1,22 @@
 # Standard tier
 
-Source of the headers and the description of `copilot-sonnet` and `copilot_sol`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
+Source of the headers and the description of `sonnet-xhigh` and `astra-high`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
 
 ## Claude Code header
 
-- name: copilot-sonnet
+- name: sonnet-xhigh
 - model: sonnet
 - label: Sonnet
 - effort: xhigh
 
 ## Codex header
 
-- name: copilot_sol
-- file: copilot-sol
-- model: gpt-6.2-sol
-- label: GPT-6.2-Sol
-- effort: xhigh
+- name: astra-high
+- file: astra-high
+- model: gpt-6.3-astra
+- label: GPT-6.3-Astra
+- effort: high
 
 ## Description
 
-Standard-tier agent on {model}, only for interpreting results, diagnosing reproducible failures, and applying or reviewing changes of bounded scope and consequence, test writing included, drafting, splitting, consolidating, and reviewing plans and specifications from approved decisions, checking each claim against its source and that conditions, exceptions, and evidence are kept, or for a task the fast tier failed; never for searches, fact gathering, mechanical edits, complex or high-impact logic, or high-impact planning decisions.
+Standard-tier agent on {model}, only for interpreting results, ordinary comparisons, diagnosing reproducible failures, and applying or reviewing changes of bounded scope and consequence, test writing included, drafting, splitting, consolidating, and reviewing plans and specifications from approved decisions, checking each claim against its source and that conditions, exceptions, and evidence are kept, or for a task the fast tier failed; never for searches, fact gathering, mechanical edits, complex or high-impact logic, or high-impact planning decisions.

@@ -10,6 +10,11 @@
 // number such as 001 or 0001.
 // Missing paths that git ignores are skipped because they may be absent by
 // design; without git they cannot be told apart, so no path is reported.
+// A published entry of the adoption note is never edited: up to the MAJOR.MINOR.PATCH
+// of .agents/template-version, the code-cited paths of each `- X.Y.Z:` entry, which
+// ends before the next column-0 list item, heading, or blank line, are not checked, since
+// a later release may have retired them; its links are, and without a version all is.
+// No cited path under .git/ is checked: git owns it, and a linked worktree's is a file.
 // Vendored and generated documentation is excluded because its structure
 // belongs upstream. It runs from the repository root whatever directory it
 // starts in, prints nothing when it starts in another repository, such as an
@@ -21,6 +26,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { enterRepositoryRoot, inOtherRepository, toPosix } from './hook-support.mjs';
+import { ADOPTION, VERSION_FILE, readText } from './template-files.mjs';
 
 if (!enterRepositoryRoot() && inOtherRepository(process.cwd())) process.exit(0);
 
@@ -56,17 +62,33 @@ function collect(dir, recurse) {
   return files;
 }
 
-function citedPaths(text, rootEntries) {
+const VERSION = /^(\d+)\.(\d+)\.(\d+)$/;
+const ENTRY = /^- (\d+)\.(\d+)\.(\d+):/;
+const ENTRY_END = /^(?:(?:[-*+]|\d+[.)])[ \t]|#|\s*$)/;
+// Whether a version, as the match of its three numbers, is not later than another.
+function upTo(version, limit) {
+  const part = [1, 2, 3].find((at) => Number(version[at]) !== Number(limit[at]));
+  return !part || Number(version[part]) < Number(limit[part]);
+}
+
+// published is the adopted version when the text is the adoption note, or null to exempt nothing.
+function citedPaths(text, rootEntries, published) {
   const paths = [];
   let fence = null;
+  let exempt = false;
   for (const line of text.split('\n')) {
+    if (published) {
+      const entry = ENTRY.exec(line);
+      if (entry) exempt = fence ? exempt : upTo(entry, published);
+      else if (ENTRY_END.test(line)) exempt = false;
+    }
     const marker = FENCE.exec(line)?.[1];
     if (marker) {
       if (!fence) fence = marker;
       else if (marker[0] === fence[0] && marker.length >= fence.length) fence = null;
       continue;
     }
-    if (fence) continue;
+    if (fence || exempt) continue;
     for (const [, span] of line.matchAll(CODE_SPAN)) {
       if (CITED_FILE.test(span)) {
         paths.push(span);
@@ -94,9 +116,10 @@ const documents = [
   ...collect('.docs', false),
   ...collect('.readme', true),
 ];
-const rootEntries = new Set(readdirSync('.'));
+const rootEntries = new Set(readdirSync('.').filter((entry) => entry !== '.git'));
 const documentNames = new Set(documents.map((document) => basename(document)));
 
+const adopted = VERSION.exec(readText(VERSION_FILE)?.trim() ?? '');
 const brokenLinks = [];
 const missingPaths = [];
 for (const document of documents) {
@@ -108,7 +131,7 @@ for (const document of documents) {
     const resolved = resolve(dirname(document), decodeURIComponent(target));
     if (!existsSync(resolved)) brokenLinks.push(`${toPosix(document)} -> ${target}`);
   }
-  for (const path of citedPaths(text, rootEntries)) {
+  for (const path of citedPaths(text, rootEntries, toPosix(document) === ADOPTION ? adopted : null)) {
     const found = CITED_FILE.test(path) ? documentNames.has(path) : existsSync(path) || existsSync(resolve(dirname(document), path));
     if (!found) missingPaths.push([document, path]);
   }

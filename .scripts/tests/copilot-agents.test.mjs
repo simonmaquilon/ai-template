@@ -41,15 +41,16 @@ for (const path of FILES) {
   });
 }
 
-// The effort belongs to the header parameter of each client and never to the text a delegating session reads (the description) or the prompt.
+// The effort belongs to the header of each client, in its effort parameter and in the name built from it, and never to the text a delegating session
+// reads (the description) or the prompt. The term «high-impact» names no effort.
 for (const [kind, , agent] of AGENTS) {
-  test(`${agent.file} mentions the effort only in its header line, never in the description or the instructions`, () => {
+  test(`${agent.file} mentions the effort only in its name and effort header lines, never in the description or the instructions`, () => {
     const { description, body, effort } = load(kind, agent);
-    const mention = new RegExp(`effort|\\b${effort}\\b`, 'i');
+    const mention = new RegExp(`effort|\\b${effort}\\b(?!-impact)`, 'i');
     assert.doesNotMatch(description, mention);
     assert.doesNotMatch(body, mention);
-    const header = kind === 'claude' ? `effort: ${effort}` : `model_reasoning_effort = "${effort}"`;
-    assert.deepEqual(readRepo(agent.file).split(/\r?\n/).filter((line) => mention.test(line)), [header]);
+    const header = kind === 'claude' ? [`name: ${agent.name}`, `effort: ${effort}`] : [`name = "${agent.name}"`, `model_reasoning_effort = "${effort}"`];
+    assert.deepEqual(readRepo(agent.file).split(/\r?\n/).filter((line) => mention.test(line)), header);
   });
 
   test(`${agent.file} opens its instructions with the delegated-task sentence`, () => {
@@ -62,7 +63,7 @@ for (const [kind, , agent] of AGENTS) {
   });
 }
 
-// The model stays in the description, because it is what tells the agents of different tiers apart.
+// The model stays in the description. It tells the Claude Code tiers apart; the Codex agents share one, so the tier prefix and the name tell them apart.
 for (const [kind, pair, agent] of AGENTS) {
   test(`${agent.file} names ${agent.label} once in its description, as the ${pair.tier.toLowerCase()}-tier agent`, () => {
     const { description } = load(kind, agent);

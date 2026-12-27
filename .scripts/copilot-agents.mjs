@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Generates the agents that 13-agent-tooling.md declares, one per capability tier for each client, from the shared sources under
 // .agents/copilots/. A tier source, fast.md, standard.md or strong.md, holds the header of each client (its name, model, the label of
-// the model that fills {model} in the description, and the effort, the only place the effort is written) and the description with its
+// the model that fills {model} in the description, and the effort, which the name repeats) and the description with its
 // {model} hole, which both clients of the tier share. common.md holds the instructions, the one body of all six agents; a tier source
 // that holds an Instructions section is rejected. From them this script renders the Claude Code agent under .claude/agents/ and the
 // Codex role under .codex/agents/, so each text is edited once. A client's header is the list under its "Claude Code header" or "Codex

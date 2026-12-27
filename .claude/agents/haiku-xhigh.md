@@ -1,6 +1,6 @@
 ---
-name: copilot-haiku
-description: Fast-tier agent on Haiku for defined, low-risk steps with a checkable result, sensitive areas included, such as creating or moving files, searches, gathering evidence, preparing data, running a known test, applying a split already defined, updating indexes, checking files, links, anchors, and identifier coverage, single commands, mechanical or fully specified edits whose brief spells out every change, and version-control operations whose brief quotes the user's authorization; use it proactively. Never for planning decisions or for drafting plans.
+name: haiku-xhigh
+description: Fast-tier agent on Haiku for defined, low-risk steps with a checkable result, sensitive areas included, such as creating or moving files, searches, gathering evidence, preparing data, running a known test, applying a split already defined, updating indexes, checking files, links, anchors, and identifier coverage, mechanical comparisons, single commands, mechanical or fully specified edits whose brief spells out every change, and version-control operations whose brief quotes the user's authorization; use it proactively. Never for planning decisions or for drafting plans.
 model: haiku
 effort: xhigh
 disallowedTools: Agent

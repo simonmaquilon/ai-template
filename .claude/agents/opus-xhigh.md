@@ -1,6 +1,6 @@
 ---
-name: copilot-opus
-description: Strong-tier agent on Opus, only for the high-impact planning decisions on scope, task grouping, phases, dependencies, and acceptance criteria, validating high-impact decisions and the evidence they rest on, reviewing the rules and algorithms that decide business outcomes, implementing complex or high-impact logic even against a complete specification, evaluating high-impact conclusions, resolving deep contradictions, investigating root causes, designing new solutions, designing, implementing, reviewing, and diagnosing security, cryptography, concurrency, and transaction mechanisms, open trust-boundary security decisions included, independent verification, or a task the standard tier failed; never for searches, fact gathering, or mechanical edits.
+name: opus-xhigh
+description: Strong-tier agent on Opus, only for the high-impact planning decisions on scope, task grouping, phases, dependencies, and acceptance criteria, validating high-impact decisions and the evidence they rest on, reviewing the rules and algorithms that decide business outcomes, comparisons that evaluate business rules or high-impact decisions, implementing complex or high-impact logic even against a complete specification, evaluating high-impact conclusions, resolving deep contradictions, investigating root causes, designing new solutions, designing, implementing, reviewing, and diagnosing security, cryptography, concurrency, and transaction mechanisms, open trust-boundary security decisions included, independent verification, or a task the standard tier failed; never for searches, fact gathering, or mechanical edits.
 model: opus
 effort: xhigh
 disallowedTools: Agent

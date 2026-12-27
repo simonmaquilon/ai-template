@@ -1,6 +1,6 @@
 # Common instructions
 
-Common body of the six agents, `copilot-haiku`, `copilot-sonnet`, `copilot-opus`, `copilot_terra`, `copilot_sol` and `copilot_astra`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
+Common body of the six agents, `haiku-xhigh`, `sonnet-xhigh`, `opus-xhigh`, `astra-medium`, `astra-high` and `astra-xhigh`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
 
 ## Instructions
 

@@ -52,7 +52,7 @@ test('AGENTS.md keeps in the session what the delegation module keeps there', ()
 });
 
 test('the fast-tier agents act on an authorization their brief quotes, and the documents tell a derived project what moved', () => {
-  for (const path of ['.claude/agents/copilot-haiku.md', '.codex/agents/copilot-terra.toml']) {
+  for (const path of ['.claude/agents/haiku-xhigh.md', '.codex/agents/astra-medium.toml']) {
     assert.ok(read(path).includes("version-control operations whose brief quotes the user's authorization; use it proactively."), path);
     assert.ok(!read(path).includes("brief states the user's authorization"), path);
     assert.ok(read(path).includes('use it proactively. Never for planning decisions or for drafting plans.'), path);

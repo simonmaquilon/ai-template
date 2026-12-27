@@ -39,10 +39,11 @@ test('10-documents.md and 11-pending-work.md call drafting a plan, a criterion, 
 test('97-agent-subagents.md maps each agent to its tier and leaves the delegation rules to 14-delegation.md, and the independent verification keeps its fresh context in its own module', () => {
   const doc = read('.readme/97-agent-subagents.md');
   assert.ok(doc.includes('[Delegación](../.agents/instructions/14-delegation.md) fija qué hace la sesión principal, qué delega, a qué nivel y qué exige de cada encargo y de cada resultado'));
-  const tiers = doc.split('\n').filter((line) => /^\| `copilot[-_]/.test(line)).map((line) => line.split('|').slice(1, 4).map((cell) => cell.trim()).join(' '));
+  // Every row that opens with a code span is an agent row, so a row left under a retired name fails too, and no rows at all cannot pass.
+  const tiers = doc.split('\n').filter((line) => /^\| `/.test(line)).map((line) => line.split('|').slice(1, 4).map((cell) => cell.trim()).join(' '));
   assert.deepEqual(tiers, [
-    '`copilot-haiku` Claude Code rápido (`fast`)', '`copilot-sonnet` Claude Code estándar (`standard`)', '`copilot-opus` Claude Code fuerte (`strong`)',
-    '`copilot_terra` Codex rápido (`fast`)', '`copilot_sol` Codex estándar (`standard`)', '`copilot_astra` Codex fuerte (`strong`)',
+    '`haiku-xhigh` Claude Code rápido (`fast`)', '`sonnet-xhigh` Claude Code estándar (`standard`)', '`opus-xhigh` Claude Code fuerte (`strong`)',
+    '`astra-medium` Codex rápido (`fast`)', '`astra-high` Codex estándar (`standard`)', '`astra-xhigh` Codex fuerte (`strong`)',
   ]);
   const rules = ['toda planificación', 'reservadas al nivel fuerte', 'lo redacta el nivel estándar', 'detiene solo la parte afectada', 'reasigna la parte detenida', 'dos o tres consultas', 'nunca para planificar'];
   for (const rule of rules) assert.ok(!doc.includes(rule), `97 repeats a rule of 14-delegation.md: «${rule}»`);
@@ -73,6 +74,15 @@ test('14-delegation.md splits off the work that can be verified on its own, righ
   const split = '- Split off the standard and mechanical work that can be verified on its own, even from a strong-tier task, and send each part to its tier, unless that part is at most two tool calls; send parts that cannot be separated to the highest tier any of them needs, never weakening independent verification or an authorization control.';
   only('14-delegation.md', '- Split ', split);
   follows('14-delegation.md', '- When unsure which tier fits', split);
+});
+
+// A comparison goes to the tier its impact calls for (14-delegation.md), and tiers that share a model are ordered by effort (13-agent-tooling.md).
+test('14-delegation.md sends each kind of comparison to its tier, in one rule', () => {
+  only('14-delegation.md', '- Send ordinary comparisons', '- Send ordinary comparisons to the standard tier, those that evaluate business rules or high-impact decisions to the strong tier, and mechanical ones with a checkable result to the fast tier.');
+});
+
+test('13-agent-tooling.md orders the tiers by model capability, and by effort between tiers that share a model', () => {
+  assert.ok(read('.agents/instructions/13-agent-tooling.md').includes("order the tiers by model capability, from fast to strong, and by effort between tiers that share a model, and otherwise set each agent's effort apart from that order"));
 });
 
 test('98-agent-test-automation.md has a subagent check the figures of a report against the output it cites, and leaves its tier to 14-delegation.md', () => {

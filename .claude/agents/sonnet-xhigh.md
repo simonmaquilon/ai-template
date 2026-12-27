@@ -1,6 +1,6 @@
 ---
-name: copilot-sonnet
-description: Standard-tier agent on Sonnet, only for interpreting results, diagnosing reproducible failures, and applying or reviewing changes of bounded scope and consequence, test writing included, drafting, splitting, consolidating, and reviewing plans and specifications from approved decisions, checking each claim against its source and that conditions, exceptions, and evidence are kept, or for a task the fast tier failed; never for searches, fact gathering, mechanical edits, complex or high-impact logic, or high-impact planning decisions.
+name: sonnet-xhigh
+description: Standard-tier agent on Sonnet, only for interpreting results, ordinary comparisons, diagnosing reproducible failures, and applying or reviewing changes of bounded scope and consequence, test writing included, drafting, splitting, consolidating, and reviewing plans and specifications from approved decisions, checking each claim against its source and that conditions, exceptions, and evidence are kept, or for a task the fast tier failed; never for searches, fact gathering, mechanical edits, complex or high-impact logic, or high-impact planning decisions.
 model: sonnet
 effort: xhigh
 disallowedTools: Agent
