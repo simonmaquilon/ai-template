@@ -82,6 +82,12 @@ for (const pair of PAIRS) {
   test(`.agents/copilots/${pair.source}.md holds the description of the ${pair.tier.toLowerCase()} tier, with its {model} hole`, () => {
     assert.ok(readRepo(`.agents/copilots/${pair.source}.md`).split(/\r?\n/).includes(DESCRIPTIONS[pair.tier]));
   });
+
+  // A tier source says which two agents it feeds; astra-high and astra-xhigh changed tier and still exist, so only its text shows a line left at the old one.
+  test(`.agents/copilots/${pair.source}.md names the two agents of the ${pair.tier.toLowerCase()} tier`, () => {
+    const named = `Source of the headers and the description of \`${pair.claude.name}\` and \`${pair.codex.name}\``;
+    assert.ok(readRepo(`.agents/copilots/${pair.source}.md`).includes(named), named);
+  });
 }
 
 // A declared agent changes only through the shared sources (13-agent-tooling.md), which now include common.md besides each tier's source.

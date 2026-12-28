@@ -29,9 +29,11 @@ const HOSTILE = {
 
 for (const [label, text] of Object.entries(HOSTILE)) {
   test(`markdown rules: ${label} of 1 MiB finish in under a second`, () => {
-    const start = performance.now();
+    // CPU time, not wall time, which also counts the wait for a processor while the rest of the suite runs.
+    const start = process.cpuUsage();
     markdownWarnings(text);
-    assert.ok(performance.now() - start < 1000, label);
+    const { user, system } = process.cpuUsage(start);
+    assert.ok(user + system < 1_000_000, label);
   });
 }
 

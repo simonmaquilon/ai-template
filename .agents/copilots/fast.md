@@ -1,6 +1,6 @@
 # Fast tier
 
-Source of the headers and the description of `haiku-xhigh` and `astra-medium`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
+Source of the headers and the description of `haiku-xhigh` and `astra-high`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
 
 ## Claude Code header
 
@@ -11,11 +11,11 @@ Source of the headers and the description of `haiku-xhigh` and `astra-medium`; t
 
 ## Codex header
 
-- name: astra-medium
-- file: astra-medium
+- name: astra-high
+- file: astra-high
 - model: gpt-6.3-astra
 - label: GPT-6.3-Astra
-- effort: medium
+- effort: high
 
 ## Description
 

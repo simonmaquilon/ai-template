@@ -40,11 +40,15 @@ test('97-agent-subagents.md maps each agent to its tier and leaves the delegatio
   const doc = read('.readme/97-agent-subagents.md');
   assert.ok(doc.includes('[Delegación](../.agents/instructions/14-delegation.md) fija qué hace la sesión principal, qué delega, a qué nivel y qué exige de cada encargo y de cada resultado'));
   // Every row that opens with a code span is an agent row, so a row left under a retired name fails too, and no rows at all cannot pass.
-  const tiers = doc.split('\n').filter((line) => /^\| `/.test(line)).map((line) => line.split('|').slice(1, 4).map((cell) => cell.trim()).join(' '));
-  assert.deepEqual(tiers, [
+  const rows = doc.split('\n').filter((line) => /^\| `/.test(line)).map((line) => line.split('|').map((cell) => cell.trim()));
+  assert.deepEqual(rows.map((cells) => cells.slice(1, 4).join(' ')), [
     '`haiku-xhigh` Claude Code rápido (`fast`)', '`sonnet-xhigh` Claude Code estándar (`standard`)', '`opus-xhigh` Claude Code fuerte (`strong`)',
-    '`astra-medium` Codex rápido (`fast`)', '`astra-high` Codex estándar (`standard`)', '`astra-xhigh` Codex fuerte (`strong`)',
+    '`astra-high` Codex rápido (`fast`)', '`astra-xhigh` Codex estándar (`standard`)', '`astra-max` Codex fuerte (`strong`)',
   ]);
+  // astra-high and astra-xhigh changed tier and still exist, so a reference left at its old tier resolves and only its text shows it.
+  for (const [, agent, , , , model] of rows) assert.ok(model.includes(`/${agent.slice(1, -1)}.`), `the row of ${agent} cites its own file`);
+  assert.ok(doc.includes('`fast.md` para `haiku-xhigh` y `astra-high`, `standard.md` para `sonnet-xhigh` y `astra-xhigh`, y `strong.md` para `opus-xhigh` y `astra-max`'), 'each source is mapped to the agents of its tier');
+  assert.ok(doc.includes('La [verificación independiente](../.agents/instructions/05-independent-verification.md) la hace `astra-max`'), 'the strong role verifies');
   const rules = ['toda planificación', 'reservadas al nivel fuerte', 'lo redacta el nivel estándar', 'detiene solo la parte afectada', 'reasigna la parte detenida', 'dos o tres consultas', 'nunca para planificar'];
   for (const rule of rules) assert.ok(!doc.includes(rule), `97 repeats a rule of 14-delegation.md: «${rule}»`);
   assert.ok(!/planifica, escribe la especificación|decisión crítica/.test(doc), 'the session no longer plans, and decisions are high-impact, not critical');

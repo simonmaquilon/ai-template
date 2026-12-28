@@ -1,6 +1,6 @@
 # Strong tier
 
-Source of the headers and the description of `opus-xhigh` and `astra-xhigh`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
+Source of the headers and the description of `opus-xhigh` and `astra-max`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
 
 ## Claude Code header
 
@@ -11,11 +11,11 @@ Source of the headers and the description of `opus-xhigh` and `astra-xhigh`; the
 
 ## Codex header
 
-- name: astra-xhigh
-- file: astra-xhigh
+- name: astra-max
+- file: astra-max
 - model: gpt-6.3-astra
 - label: GPT-6.3-Astra
-- effort: xhigh
+- effort: max
 
 ## Description
 

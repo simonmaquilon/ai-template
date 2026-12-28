@@ -32,14 +32,14 @@ for (const name of agents) {
 
 // Each agent declares its own effort (13-agent-tooling.md): the Claude Code tiers differ by model and all run at xhigh, and the Codex tiers share one
 // model, so effort orders them.
-test('each agent declares its own effort: xhigh in every Claude Code tier, and medium, high, and xhigh from fast to strong in Codex', () => {
+test('each agent declares its own effort: xhigh in every Claude Code tier, and high, xhigh, and max from fast to strong in Codex', () => {
   const claude = Object.fromEntries(agents.map((name) => [name, frontmatter(name).effort]));
   assert.deepEqual(claude, { 'haiku-xhigh.md': 'xhigh', 'opus-xhigh.md': 'xhigh', 'sonnet-xhigh.md': 'xhigh' });
   const codexDir = join(ROOT, '.codex', 'agents');
   const codexEfforts = Object.fromEntries(readdirSync(codexDir).filter((name) => name.endsWith('.toml')).map((name) => [
     name, /^model_reasoning_effort = "(.*)"$/m.exec(readFileSync(join(codexDir, name), 'utf8'))?.[1],
   ]));
-  assert.deepEqual(codexEfforts, { 'astra-high.toml': 'high', 'astra-medium.toml': 'medium', 'astra-xhigh.toml': 'xhigh' });
+  assert.deepEqual(codexEfforts, { 'astra-high.toml': 'high', 'astra-max.toml': 'max', 'astra-xhigh.toml': 'xhigh' });
 });
 
 // A delegated task acts on an authorization only as its brief quotes it (14-delegation.md, Delegating never widens authorization).

@@ -24,7 +24,7 @@ test('a second --write leaves the content, the inode and the modification time o
 
 test('--check names exactly the altered .md, the altered .toml and the missing agent, and writes none of the six files', (t) => {
   const repo = copilotRepo(t);
-  const [claudeFile, codexFile, missing] = ['.claude/agents/opus-xhigh.md', '.codex/agents/astra-high.toml', '.codex/agents/astra-medium.toml'];
+  const [claudeFile, codexFile, missing] = ['.claude/agents/opus-xhigh.md', '.codex/agents/astra-xhigh.toml', '.codex/agents/astra-high.toml'];
   const claudeText = readRepo(claudeFile).replace(/^description: /m, 'description: stale ');
   const codexText = readRepo(codexFile).replace('description = "', 'description = "stale ');
   assert.notEqual(claudeText, readRepo(claudeFile), 'the Claude Code agent holds the line it alters');

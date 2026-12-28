@@ -1,6 +1,6 @@
 # Standard tier
 
-Source of the headers and the description of `sonnet-xhigh` and `astra-high`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
+Source of the headers and the description of `sonnet-xhigh` and `astra-xhigh`; their instructions are in `common.md`. In the maintained template, edit it here and run `node .scripts/copilot-agents.mjs --write`, never the generated agents by hand; a derived project keeps it as the adopted release ships it.
 
 ## Claude Code header
 
@@ -11,11 +11,11 @@ Source of the headers and the description of `sonnet-xhigh` and `astra-high`; th
 
 ## Codex header
 
-- name: astra-high
-- file: astra-high
+- name: astra-xhigh
+- file: astra-xhigh
 - model: gpt-6.3-astra
 - label: GPT-6.3-Astra
-- effort: high
+- effort: xhigh
 
 ## Description
 

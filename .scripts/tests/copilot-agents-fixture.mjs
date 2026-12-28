@@ -10,13 +10,13 @@ import { ROOT, makeRepo } from './support.mjs';
 export const PAIRS = [
   { tier: 'Fast', source: 'fast',
     claude: { file: '.claude/agents/haiku-xhigh.md', name: 'haiku-xhigh', model: 'haiku', label: 'Haiku' },
-    codex: { file: '.codex/agents/astra-medium.toml', name: 'astra-medium', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
+    codex: { file: '.codex/agents/astra-high.toml', name: 'astra-high', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
   { tier: 'Standard', source: 'standard',
     claude: { file: '.claude/agents/sonnet-xhigh.md', name: 'sonnet-xhigh', model: 'sonnet', label: 'Sonnet' },
-    codex: { file: '.codex/agents/astra-high.toml', name: 'astra-high', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
+    codex: { file: '.codex/agents/astra-xhigh.toml', name: 'astra-xhigh', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
   { tier: 'Strong', source: 'strong',
     claude: { file: '.claude/agents/opus-xhigh.md', name: 'opus-xhigh', model: 'opus', label: 'Opus' },
-    codex: { file: '.codex/agents/astra-xhigh.toml', name: 'astra-xhigh', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
+    codex: { file: '.codex/agents/astra-max.toml', name: 'astra-max', model: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' } },
 ];
 export const FILES = PAIRS.flatMap((pair) => [pair.claude.file, pair.codex.file]);
 // A tier source holds the headers and the description of its tier; the body of all six agents is the one in common.md.
