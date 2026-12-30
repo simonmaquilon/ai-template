@@ -84,6 +84,6 @@ Before acting, load only the modules in `.agents/instructions/` whose condition 
 - `11-pending-work.md`: before answering about, recording, updating, moving, or closing pending work in `.docs/backlog.md`.
 - `12-version-control.md`: before an authorized staging, commit, ignore-rule change, pull request, version raise, pre-release audit, tag, or release publication, and before introducing a path that must stay untracked.
 - `13-agent-tooling.md`: before changing client settings, tool servers, hooks, language servers, vendored skills, or declared agents.
-- `14-delegation.md`: before recommending, designing, or giving build instructions, before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
+- `14-delegation.md`: before recommending, designing, or giving build or change instructions, before planning a normal or risk change, before any read, search, command, or edit beyond loading, and before delegating to a subagent.
 - `15-contracts-and-automation.md`: before changing APIs, events, other shared contracts, or automation.
 - `16-command-execution.md`: before running a check, a long command, a background process, or a command the client settings exempt from the sandbox.
