@@ -67,6 +67,7 @@ test('prompt-plan index: with a split index, no snapshot writes a shared index i
   ok(patch('record', '01', 'before'));
   repo.write('kept.txt', 'after\n');
   ok(patch('record', '01', 'after'));
+  for (const script of ['revert', 'apply']) ok(patch(script, '01'));
   assert.equal(shared(), count);
 });
 

@@ -39,8 +39,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import {
-  NAMES, PARTIAL, PATCH, PartialWrite, adoptedFiles, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders,
-  loadState, nestedGit, newUntracked, obstructed, onDisk, outsideIndex, ownRepository, patchFile, pathKey, planPath, position, rawChanges, recorded,
+  NAMES, PARTIAL, PartialWrite, adoptedFiles, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders,
+  loadState, nestedGit, newUntracked, obstructed, onDisk, outsideIndex, ownRepository, patchBetween, patchFile, pathKey, planPath, position, rawChanges, recorded,
   TRACK_AGAIN, TWO_SPELLINGS, refuse, requireCaseConfig, requireIndexed, requireOneSpelling, requireRoot, requireSnapshot, requireVisible, root, selectFragments, snapshotTree, stateFile, storeEnv, untrackedBefore, untrackedFile,
   planDir, untrackedList, untrackedNow, writePatch,
 } from './common.mjs';
@@ -437,7 +437,7 @@ if (phase === 'before') {
   const files = rawChanges(from, to);
   checks(files);
   // The patch is written as bytes; a fragment that changes no file gets an empty patch and a state that lists no file.
-  writeFileSync(patchFile(number), Object.keys(files).length ? git([...PATCH, from, to], { binary: true, env: storeEnv() }) : Buffer.alloc(0));
+  writeFileSync(patchFile(number), Object.keys(files).length ? patchBetween(from, to, `fragment ${number}'s before snapshot`) : Buffer.alloc(0));
   const exclusions = leftTracked.length ? { leftTracked } : {};
   writeFileSync(stateFile(number), `${JSON.stringify({ root, beforeTree: from, afterTree: to, files, included: include, left: leave, ...exclusions }, null, 2)}\n`);
   rmSync(before);
@@ -477,7 +477,7 @@ if (phase === 'before') {
   // refused before anything is written.
   const blockedPaths = obstructed(changes);
   if (blockedPaths.length) refuse(`Refusing to restore fragment ${number}: something stands where it must put these back; move it aside first:`, blockedPaths);
-  const back = git([...PATCH, now, initial], { binary: true, env: storeEnv() });
+  const back = patchBetween(now, initial, `fragment ${number}'s before snapshot`);
   if (back.length === 0) {
     console.log(`Fragment ${number}: the working tree already matches its initial state.`);
   } else {

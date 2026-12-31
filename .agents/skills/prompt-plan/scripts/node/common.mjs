@@ -1,6 +1,9 @@
 // Helpers shared by record.mjs, apply.mjs, and revert.mjs; paths resolve from this file.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync } from 'node:fs';
+import {
+  closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
+  readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync,
+} from 'node:fs';
 import { delimiter, dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
@@ -74,6 +77,7 @@ export const ownRepository = (folder) => {
   return Boolean(top) && realpathSync.native(top) === realpathSync.native(folder);
 };
 const configTrue = (key) => spawnSync('git', ['config', '--bool', key], { cwd: root, env: baseEnv, encoding: 'utf8' }).stdout?.trim() === 'true';
+const configFalse = (key) => spawnSync('git', ['config', '--bool', key], { cwd: root, env: baseEnv, encoding: 'utf8' }).stdout?.trim() === 'false';
 // Whether the file system that holds the working tree ignores case, told without writing anything, and once: the working
 // tree's own .git entry, a folder or a file that names the git directory, under the root's real name, with its case
 // flipped, is the same entry only on such a file system. The git directory is no stand-in for it, since a linked worktree
@@ -117,44 +121,268 @@ export function requireCaseConfig() {
 // A path git reads in an alternates variable, quoted when it holds the separator or starts with a quote.
 const alternatePath = (path) => (path.includes(delimiter) || path.startsWith('"') ? `"${path.replace(/[\\"]/g, '\\$&')}"` : path);
 // What stands at a path, or nothing, also when a file stands where one of its folders should be.
-export const onDisk = (path) => {
+export const onDisk = (path, full = join(root, path)) => {
   try {
-    return lstatSync(join(root, path), { throwIfNoEntry: false });
+    return lstatSync(full, { throwIfNoEntry: false });
   } catch {
     return undefined;
   }
 };
+// Git and the disk hold a name as bytes, and one that is no UTF-8 loses them as text, where two such names can read alike.
+// So what reads, compares, or writes files takes a name as a string of one character per byte: asText gives it as text,
+// asBytes takes it from text, bytePath gives it as fs takes it, look tells what stands there, and nameKey tells it from
+// others as pathKey does or, where it is no UTF-8, by its bytes, after a NUL, which no name holds. Two names that read
+// alike still count as one in position and among the names untracked at a before record, which records hold as text.
+const asText = (name) => Buffer.from(name, 'latin1').toString();
+const asBytes = (path) => Buffer.from(path).toString('latin1');
+const isText = (name) => asBytes(asText(name)) === name;
+const bytePath = (name) => (isText(name) ? join(root, asText(name)) : Buffer.concat([Buffer.from(`${root}/`), Buffer.from(name, 'latin1')]));
+const look = (name) => onDisk(name, bytePath(name));
+const nameKey = (name) => (isText(name) ? pathKey(asText(name)) : `\0${name}`);
+// What git lists with -z, with its names that way.
+const listing = (args, options) => git(args, { binary: true, ...options }).toString('latin1').split('\0');
+// Changes, as rawChanges and a fragment's record give them, hold each file by its path as text; changes[BYTES] lists the
+// same files as { name, before, after }, with its name that way, which is what decides about them.
+const BYTES = Symbol('bytes');
+const withBytes = (changes, list) => {
+  let files;
+  return Object.defineProperty(changes, BYTES, { get: () => (files = files ?? list()) });
+};
 // Whether every folder above a path is a real directory now. Otherwise the path is no file of the working tree: through a
 // link in one of its folders it reads another file, one of the link's target, which git refuses to add to an index
 // ("beyond a symbolic link"), and under a file there is nothing to read.
-export const inRealFolders = (path) => path.split('/').slice(0, -1).every((_, i, folders) => onDisk(folders.slice(0, i + 1).join('/'))?.isDirectory());
+export const inRealFolders = (path, look = onDisk) => path.split('/').slice(0, -1).every((_, i, folders) => look(folders.slice(0, i + 1).join('/'))?.isDirectory());
 // The paths that changes, as rawChanges gives them in the direction they are written, must create while something
 // they do not remove stands there: a folder holding anything they do not delete, or a file or link where one of the
 // path's folders should be. git apply deletes before it creates, but checks neither, so it would fail halfway.
 export function obstructed(changes) {
-  const deleted = new Set(Object.keys(changes).filter((path) => changes[path].before !== null && changes[path].after === null));
   // Names on disk compared as the file system compares them, since git may spell them otherwise, composed on macOS.
-  const deletedKeys = new Set([...deleted].map(pathKey));
+  const deletedKeys = new Set(changes[BYTES].filter(({ after }) => after === null).map(({ name }) => nameKey(name)));
   const emptied = (dir) => {
     let names;
     try {
-      names = readdirSync(join(root, dir));
+      names = readdirSync(bytePath(dir), { encoding: 'latin1' });
     } catch {
       return false;
     }
-    return names.length > 0 && names.every((name) => deletedKeys.has(pathKey(`${dir}/${name}`)) || (onDisk(`${dir}/${name}`)?.isDirectory() && emptied(`${dir}/${name}`)));
+    return names.length > 0 && names.every((name) => deletedKeys.has(nameKey(`${dir}/${name}`)) || (look(`${dir}/${name}`)?.isDirectory() && emptied(`${dir}/${name}`)));
   };
-  return Object.keys(changes).filter((path) => changes[path].before === null && changes[path].after !== null).filter((path) => {
-    if (onDisk(path)?.isDirectory() && !emptied(path)) return true;
-    return path.split('/').slice(0, -1).some((_, i, parts) => {
+  return changes[BYTES].filter(({ before }) => before === null).map(({ name }) => name).filter((name) => {
+    if (look(name)?.isDirectory() && !emptied(name)) return true;
+    return name.split('/').slice(0, -1).some((_, i, parts) => {
       const folder = parts.slice(0, i + 1).join('/');
-      const stat = onDisk(folder);
-      return stat && !stat.isDirectory() && !deletedKeys.has(pathKey(folder));
+      const stat = look(folder);
+      return stat && !stat.isDirectory() && !deletedKeys.has(nameKey(folder));
     });
-  });
+  }).map(asText);
 }
 // The same changes written the other way, as revert writes a fragment's.
-export const reversed = (changes) => Object.fromEntries(Object.entries(changes).map(([path, { before, after }]) => [path, { before: after, after: before }]));
+const turned = ({ before, after, ...file }) => ({ ...file, before: after, after: before });
+export const reversed = (changes) => withBytes(Object.fromEntries(Object.entries(changes).map(([path, change]) => [path, turned(change)])), () => changes[BYTES].map(turned));
+
+// The header git gives a file in the form PATCH asks for: its name twice, quoted where it holds bytes git escapes, and its
+// modes and objects.
+const HEADER = /^diff --git (?:"a\/(.*)" "b\/\1"|a\/(.*) b\/\2)\n(?:old mode (\d+)\nnew mode (\d+)\n)?(?:(new|deleted) file mode (\d+)\n)?(?:index (\w+)\.\.(\w+)(?: (\d+))?\n)?/;
+const ESCAPED = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' };
+// A patch that cannot tell the files its record lists, and what is wrong with it, which requireVisible, the first to list
+// them, tells from a failure of git's.
+class BadPatch extends Error {
+  constructor(wrong, reason) {
+    super(reason);
+    this.wrong = wrong;
+  }
+}
+// The files of a patch, as changes[BYTES] lists them, each with the parts of the patch about it: two where it turns from
+// one type into another, such as a file into a link, which git writes as a deletion and an addition. The patch names no
+// object for a change of mode alone.
+function patched(file) {
+  let patch;
+  try {
+    patch = readFileSync(file);
+  } catch (error) {
+    throw new BadPatch('is missing or cannot be read', error.message);
+  }
+  const files = new Map();
+  for (let at = patch.indexOf('diff --git '), next; at >= 0; at = next) {
+    next = patch.indexOf('\ndiff --git ', at) + 1 || -1;
+    // The lines of the modes and objects, after the one of the names, take fewer than 200 characters.
+    const header = HEADER.exec(patch.toString('latin1', at, patch.indexOf('\n', at) + 200));
+    if (!header) throw new BadPatch('is incomplete', `${file} is damaged: it names no file at byte ${at}`);
+    const [, quoted, plain, oldMode, newMode, only, mode, before = '', after = '', same] = header;
+    const name = plain ?? quoted.replace(/\\([0-7]{3}|.)/g, (_, code) => (code.length === 3 ? String.fromCharCode(parseInt(code, 8)) : ESCAPED[code] ?? code));
+    const found = files.get(name) ?? { name, before: null, after: null, parts: [] };
+    if (only !== 'new') found.before = `${oldMode ?? mode ?? same} ${before}`;
+    if (only !== 'deleted') found.after = `${newMode ?? mode ?? same} ${after}`;
+    found.parts.push(patch.subarray(at, next < 0 ? patch.length : next));
+    files.set(name, found);
+  }
+  return [...files.values()];
+}
+
+// Gives what work returns, called with a function that runs git on a temporary index, with an object store of its own, with
+// another that gives what that index holds, as "<mode> <object>" by name, and with the variables both run with.
+function onIndex(work) {
+  const stored = storeEnv();
+  const dir = mkdtempSync(join(patchDir, `.snapshot-${process.pid}-`));
+  try {
+    const env = { ...stored, GIT_INDEX_FILE: join(dir, 'index'), ...ownStore(join(dir, 'objects'), stored) };
+    const run = (args, input = '') => listing(['-c', 'core.splitIndex=false', ...args], { env, input: Buffer.from(input, 'latin1') });
+    const entries = () => new Map(run(['ls-files', '-z', '--stage']).map((line) => [line.slice(line.indexOf('\t') + 1), line.slice(0, line.indexOf('\t') - 2)]));
+    return work(run, entries, env);
+  } finally {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+// The files of a fragment's record, as changes[BYTES] lists them. Its snapshots hold their names byte for byte; where git
+// gc pruned one of those trees from the repository, the list of the record stands in, with the names as its patch spells
+// them. Of names that read alike the record lists the last alone, so the patch gives the others, but for the object of a
+// change of mode alone, which the other tree holds, or else the working tree. The other tree also tells whether the patch
+// lost such a name with its end: with this list written to it, it must be the pruned one. Without it, the repository's
+// index tells it, of a later name that reads alike and that it holds as the record lists the last.
+function recordedFiles({ beforeTree, afterTree, files }, patch) {
+  try {
+    return rawChanges(beforeTree, afterTree)[BYTES];
+  } catch {
+    const spelled = patched(patch);
+    const trees = { before: beforeTree, after: afterTree };
+    return onIndex((run, entries) => {
+      const kept = Object.keys(trees).find((side) => {
+        try {
+          run(['read-tree', trees[side]]);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+      if (!kept) run(['update-index', '-z', '--index-info'], listing(['ls-files', '-z', '--stage']).join('\0'));
+      const given = entries();
+      const objectOf = (name) => (kept ? given.get(name)?.split(' ')[1] : git(['hash-object', '--stdin-paths'], { input: stdinPaths([name]) }).trim());
+      const last = new Map();
+      const list = Object.entries(files).flatMap(([path, change]) => {
+        const alike = spelled.filter(({ name }) => asText(name) === path);
+        last.set(path, alike.pop()?.name ?? asBytes(path));
+        return [...alike.map(({ name, before, after }) => {
+          const object = before?.endsWith(' ') ? objectOf(name) : '';
+          return { name, before: before && before + object, after: after && after + object };
+        }), { ...change, name: last.get(path) }];
+      });
+      let whole;
+      if (kept) {
+        const gone = kept === 'before' ? 'after' : 'before';
+        run(['update-index', '-z', '--replace', '--index-info'], list.map((file) => `${file[gone] ?? `0 ${file[kept].split(' ')[1]}`}\t${file.name}\0`).join(''));
+        whole = run(['write-tree', '--missing-ok'])[0].trim() === trees[gone];
+      } else {
+        whole = ![...given].some(([name, entry]) => last.get(asText(name)) < name && entry === files[asText(name)].after);
+      }
+      if (!whole) throw new BadPatch('is incomplete', `${patch} does not hold the files its record lists, as when it lost its end`);
+      return list;
+    });
+  }
+}
+
+// Throws unless a patch file turns the files of changes into what changes says, both in the direction it is written, as
+// apply and revert must know before they write a fragment's: git apply writes what is left of a patch that lost its end,
+// and says nothing where the cut falls between two files or two hunks. The patch is written to a temporary index that
+// holds the files as recorded, with an object store of its own, so it does not matter which git wrote it, or how. Where
+// that fails, the repository may have lost the files' contents, as to git gc, so it is tried again with the working
+// tree's, of which only the recorded ones count, since the index asks for them: as git adds them over contents without
+// CRLF, as it adds them over contents with it, where it may keep theirs, and as they stand.
+export function requireWhole(file, changes, { reverse = false } = {}) {
+  const files = changes[BYTES];
+  const held = files.filter(({ before }) => before !== null);
+  const wrong = onIndex((run, entries, env) => {
+    const hold = () => run(['update-index', '-z', '--index-info'], held.map(({ name, before }) => `${before}\t${name}\0`).join(''));
+    const write = () => run(['apply', '--cached', ...(reverse ? ['-R'] : []), '--whitespace=nowarn', file]);
+    hold();
+    try {
+      write();
+    } catch {
+      delete env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
+      const standing = held.map(({ name }) => name).filter((name) => look(name));
+      const regular = standing.filter((name) => look(name).isFile());
+      const add = () => run(['-c', 'core.safecrlf=false', 'update-index', '-z', '--stdin'], nul(standing));
+      add();
+      const [crlf] = run(['hash-object', '-w', '--stdin'], '\r\n')[0].split('\n');
+      run(['update-index', '-z', '--index-info'], regular.map((name) => `100644 ${crlf}\t${name}\0`).join(''));
+      add();
+      run(['hash-object', '-w', '--no-filters', '--stdin-paths'], stdinPaths(regular));
+      hold();
+      write();
+    }
+    const given = entries();
+    return files.filter(({ name, before, after }) => {
+      const found = given.get(name) ?? null;
+      // With -R, git 2.47 creates a link or an executable as a plain file, which settle gives back.
+      const plain = reverse && after && before?.slice(0, 3) !== after.slice(0, 3) ? `100644${after.slice(6)}` : after;
+      return found !== after && found !== plain;
+    });
+  });
+  if (wrong.length) throw new Error(`${file} does not give these files as its record holds them, as when it lost its end:\n  ${wrong.map(({ name }) => asText(name)).join('\n  ')}`);
+}
+
+// Gives back, and then checks, the links and executables among the files git apply wrote, as changes[BYTES] lists them, on
+// the side it wrote, before or after: with -R, git 2.47 recreates each one the patch deletes as a plain 644 file, and exits 0.
+// Such a file becomes the link again only where it holds the very target recorded, through a link made beside it and
+// renamed over it, so a failure leaves git's file; and an executable gets the bits git gives one it creates, those the
+// umask lets through. Everything else stays as it is. A path that is not then the recorded link, or a file with the
+// owner's execute bit, the one git reads, is thrown as a PartialWrite. With core.symlinks false a link is a file holding
+// its target, and with core.filemode false, or on Windows, the disk tells no execute bit. Nothing is read or written
+// through a link. Any other file is left to git apply, as is what an executable holds.
+function settle(files, side) {
+  const windows = process.platform === 'win32';
+  const links = !configFalse('core.symlinks');
+  const modes = !windows && !configFalse('core.filemode');
+  const blobId = (bytes) => git(['hash-object', '--stdin'], { input: bytes }).trim();
+  const wrong = [];
+  for (const { name, [side]: entry } of files) {
+    const [mode, object] = entry?.split(' ') ?? [];
+    if (mode !== '120000' && mode !== '100755') continue;
+    const full = bytePath(name);
+    const standing = () => (inRealFolders(name, look) ? look(name) : undefined);
+    let reason = '';
+    try {
+      let stat = standing();
+      let right;
+      if (mode === '120000') {
+        const held = stat?.isFile() ? readFileSync(full) : null;
+        right = held !== null && blobId(held) === object;
+        if (links && right) {
+          const beside = bytePath(name.replace(/[^/]*$/, `.prompt-plan-link-${process.pid}`));
+          symlinkSync(held, beside);
+          try {
+            renameSync(beside, full);
+          } finally {
+            rmSync(beside, { force: true });
+          }
+          stat = standing();
+        }
+        if (links) {
+          const target = stat?.isSymbolicLink() ? readlinkSync(full, { encoding: 'buffer' }) : null;
+          // Git records a target with slashes, where Windows gives it with backslashes.
+          right = target !== null && blobId(windows ? target.toString().replaceAll('\\', '/') : target) === object;
+        }
+      } else {
+        if (modes && stat?.isFile() && !(stat.mode & 0o100)) {
+          // Opened without following a link, so one put there meanwhile has no target's bits changed.
+          const file = openSync(full, constants.O_RDONLY | constants.O_NOFOLLOW);
+          try {
+            fchmodSync(file, (fstatSync(file).mode & 0o7777) | (0o111 & ~process.umask()));
+          } finally {
+            closeSync(file);
+          }
+          stat = standing();
+        }
+        right = stat?.isFile() && (!modes || Boolean(stat.mode & 0o100));
+      }
+      if (right) continue;
+    } catch (error) {
+      reason = `: ${error.message.trim()}`;
+    }
+    wrong.push(`${asText(name)}${reason}`);
+  }
+  if (wrong.length) throw new PartialWrite(`git did not leave these as the link or executable the patch writes, and they could not be given back:\n  ${wrong.join('\n  ')}`);
+}
 
 // Writes a patch file to the working tree, backwards with reverse; changes are its changes in the direction it is written,
 // as rawChanges gives them. git apply checks every file the patch creates against what stands there before it deletes
@@ -170,55 +398,71 @@ export const reversed = (changes) => Object.fromEntries(Object.entries(changes).
 // are undone, so that pass leaves nothing written either. Any other patch is checked and written at once. A check that
 // fails writes nothing, but git apply can fail while writing, such as into a folder the owner cannot write, after its
 // check passed, and then the working tree may hold part of the patch: that failure, a failed undoing of the deletions,
-// and a file git only warned it could not delete, are thrown as a PartialWrite, whose message is git's reason or the
-// files left standing.
+// a file git only warned it could not delete, and a link or executable that settle cannot leave as the patch writes it,
+// are thrown as a PartialWrite, whose message is git's reason or the files it is about.
 export class PartialWrite extends Error {}
 // What the callers' refusals say of the working tree after a PartialWrite.
 export const PARTIAL = "the working tree may now hold part of that fragment's patch";
 export function writePatch(file, changes, { reverse = false } = {}) {
-  const changed = Object.keys(changes);
-  const additions = changed.filter((path) => changes[path].before === null && changes[path].after !== null);
-  const added = new Set(additions.map(pathKey));
+  const files = changes[BYTES];
+  const additions = files.filter(({ before }) => before === null);
+  const added = new Set(additions.map(({ name }) => nameKey(name)));
   // The folders above each addition, by key.
-  const above = new Set(additions.flatMap((path) => path.split('/').slice(0, -1).map((_, i, parts) => pathKey(parts.slice(0, i + 1).join('/')))));
-  const first = changed.filter((path) => changes[path].before !== null && changes[path].after === null
-    && ((ignoresCase() && added.has(pathKey(path))) || above.has(pathKey(path))));
-  const apply = (limits, { check = false, backwards = reverse } = {}) => git(['apply', ...(backwards ? ['-R'] : []), ...(check ? ['--check'] : []), '--whitespace=nowarn', ...limits, file]);
+  const above = new Set(additions.flatMap(({ name }) => name.split('/').slice(0, -1).map((_, i, parts) => nameKey(parts.slice(0, i + 1).join('/')))));
+  const first = files.filter(({ name, after }) => after === null && ((ignoresCase() && added.has(nameKey(name))) || above.has(nameKey(name))));
+  // A pass over some of the files limits git apply to them, or to the others, by wildmatch patterns, which a path must not
+  // be read as; no argument carries a name that is no UTF-8, so for one the pass takes those files' parts of the patch.
+  const limited = (option, some) => {
+    if (some.every(({ name }) => isText(name))) return { limits: some.map(({ name }) => `--${option}=${asText(name).replace(/[*?[\\]/g, '\\$&')}`) };
+    const names = new Set(some.map(({ name }) => name));
+    return { input: Buffer.concat(patched(file).filter(({ name }) => names.has(name) === (option === 'include')).flatMap(({ parts }) => parts)) };
+  };
+  const apply = ({ limits = [], input }, { check = false, backwards = reverse } = {}) => git(['apply', ...(backwards ? ['-R'] : []), ...(check ? ['--check'] : []), '--whitespace=nowarn', ...limits, input ? '-' : file], { input });
   // git apply only warns that it is unable to unlink a file it deletes, as in a folder the owner cannot write, and exits 0,
   // so after a write each path that pass deletes must be gone; one that stands where an addition shares its key is the
   // addition's file, not the one left behind, unless the pass writes no addition, as the first of two passes does, where
   // whatever stands is the deleted file. A path whose folder is a link now is read through it, as another file, such
   // as when the patch replaces a folder by a link to one holding the same names, so only a path whose folders are all
-  // real directories after the write can be one left behind. The PartialWrite for those paths carries them as standing.
-  const write = (limits, paths, { additions = true } = {}) => {
+  // real directories after the write can be one left behind. The PartialWrite for those paths carries them as standing,
+  // once the links and executables written beside them are settled, whose own failure it tells too.
+  const write = (pass, some, { additions = true } = {}) => {
     try {
-      apply(limits);
+      apply(pass);
     } catch (error) {
       throw new PartialWrite(error.message, { cause: error });
     }
-    const standing = paths.filter((path) => changes[path].before !== null && changes[path].after === null && !(additions && added.has(pathKey(path)))
-      && inRealFolders(path)
-      && (onDisk(path)?.isFile() || onDisk(path)?.isSymbolicLink()));
-    if (standing.length) throw Object.assign(new PartialWrite(`git could not delete these files, which the patch removes and which still stand:\n  ${standing.join('\n  ')}`), { standing });
+    let unsettled;
+    try {
+      settle(some, 'after');
+    } catch (error) {
+      unsettled = error;
+    }
+    const standing = some.filter(({ name, after }) => after === null && !(additions && added.has(nameKey(name)))
+      && inRealFolders(name, look)
+      && (look(name)?.isFile() || look(name)?.isSymbolicLink()));
+    if (standing.length) throw Object.assign(new PartialWrite(`git could not delete these files, which the patch removes and which still stand:\n  ${standing.map(({ name }) => asText(name)).join('\n  ')}${unsettled ? `\n${unsettled.message}` : ''}`), { standing });
+    if (unsettled) throw unsettled;
   };
   if (!first.length) {
-    apply([], { check: true });
-    write([], changed);
+    apply({}, { check: true });
+    write({}, files);
     return;
   }
-  // The limits are wildmatch patterns, which a path must not be read as.
-  const patterns = first.map((path) => path.replace(/[*?[\\]/g, '\\$&'));
-  const deletions = patterns.map((pattern) => `--include=${pattern}`);
-  const rest = patterns.map((pattern) => `--exclude=${pattern}`);
+  const deletions = limited('include', first);
+  const rest = limited('exclude', first);
+  const undo = (some) => {
+    apply(limited('include', some), { backwards: !reverse });
+    settle(some, 'before');
+  };
   apply(deletions, { check: true });
   try {
     write(deletions, first, { additions: false });
   } catch (error) {
-    // The paths the pass deletes that did not stay are gone, and are put back, as when the rest does not apply.
-    const gone = patterns.filter((_, i) => error.standing && !error.standing.includes(first[i])).map((pattern) => `--include=${pattern}`);
+    // The files the pass deletes that did not stay are gone, and are put back, as when the rest does not apply.
+    const gone = first.filter((found) => error.standing && !error.standing.includes(found));
     if (gone.length) {
       try {
-        apply(gone, { backwards: !reverse });
+        undo(gone);
       } catch (undoing) {
         throw new PartialWrite(`${error.message}\nUndoing the deletions it confirmed failed too:\n${undoing.message}`, { cause: error });
       }
@@ -229,13 +473,13 @@ export function writePatch(file, changes, { reverse = false } = {}) {
     apply(rest, { check: true });
   } catch (error) {
     try {
-      apply(deletions, { backwards: !reverse });
+      undo(first);
     } catch (undoing) {
       throw new PartialWrite(`${error.message}\nUndoing the deletions it followed failed too:\n${undoing.message}`, { cause: error });
     }
     throw error;
   }
-  write(rest, changed.filter((path) => !first.includes(path)));
+  write(rest, files.filter((found) => !first.includes(found)));
 }
 
 // A path as the file system tells it from others: composed on macOS, as git spells it there, and without case where
@@ -271,26 +515,40 @@ export function storeEnv(extra = {}) {
   return { ...baseEnv, ...store, ...extra };
 }
 
+// The variables of an object store of a run's own, in dir, where git writes objects while it reads those of stored too.
+function ownStore(dir, stored) {
+  mkdirSync(join(dir, 'pack'), { recursive: true });
+  return { GIT_OBJECT_DIRECTORY: dir, GIT_ALTERNATE_OBJECT_DIRECTORIES: [alternatePath(stored.GIT_OBJECT_DIRECTORY), stored.GIT_ALTERNATE_OBJECT_DIRECTORIES].join(delimiter) };
+}
+
 // Plumbing diffs between two snapshots, which read none of the configuration that changes a porcelain patch, such as
 // prefixes, colors, context, external tools, or text conversion; the options say so as well, renames stay a deletion
 // and an addition as NN.state lists them, and nested repositories are never ignored.
 const SNAPSHOT_DIFF = ['diff-tree', '-r', '--no-renames', '--ignore-submodules=none'];
 export const PATCH = [...SNAPSHOT_DIFF, '-p', '--binary', '--full-index', '--no-color', '--no-ext-diff', '--no-textconv',
   '--src-prefix=a/', '--dst-prefix=b/', '--submodule=short'];
+// The patch from one snapshot to another, one of them the before snapshot that label names. requireSnapshot reads no
+// file's contents, so a damaged one shows here.
+export function patchBetween(from, to, label) {
+  try {
+    return git([...PATCH, from, to], { binary: true, env: storeEnv() });
+  } catch (error) {
+    refuse(`The files that changed since ${label} could not be read from patch/objects or the repository:`, [error.message.trim()]);
+  }
+}
 export const NAMES = [...SNAPSHOT_DIFF, '-z', '--name-only'];
 
 // Each path two snapshots differ in, with its mode and object before and after as "<mode> <object>", or null where
 // the path is absent.
-export const rawChanges = (from, to) => parseRaw(git([...SNAPSHOT_DIFF, '-z', '--raw', '--no-abbrev', from, to], { env: storeEnv() }));
-function parseRaw(output) {
-  const fields = output.split('\0').filter(Boolean);
+export const rawChanges = (from, to) => parseRaw(listing([...SNAPSHOT_DIFF, '-z', '--raw', '--no-abbrev', from, to], { env: storeEnv() }));
+function parseRaw(fields) {
   const entry = (mode, object) => (/^0+$/.test(object) ? null : `${mode} ${object}`);
-  const files = {};
-  for (let i = 0; i < fields.length; i += 2) {
+  const files = [];
+  for (let i = 0; i + 1 < fields.length; i += 2) {
     const [oldMode, newMode, oldObject, newObject] = fields[i].slice(1).split(' ');
-    files[fields[i + 1]] = { before: entry(oldMode, oldObject), after: entry(newMode, newObject) };
+    files.push({ name: fields[i + 1], before: entry(oldMode, oldObject), after: entry(newMode, newObject) });
   }
-  return files;
+  return withBytes(Object.fromEntries(files.map(({ name, before, after }) => [asText(name), { before, after }])), () => files);
 }
 
 // The nested repositories among changed files, as gitlinks to their commits: no patch carries a repository's contents.
@@ -298,24 +556,25 @@ export const gitlinks = (files) => Object.entries(files)
   .filter(([, change]) => [change.before, change.after].some((entry) => entry?.startsWith('160000 ')))
   .map(([path, change]) => `${path}: ${change.before ?? 'absent'} -> ${change.after ?? 'absent'}`);
 
-// Of the paths, those whose filter attribute names a driver that the configuration defines, with a clean or process
+// Of the names, those whose filter attribute names a driver that the configuration defines, with a clean or process
 // command, and a filter git cannot run hides nothing. The configuration alone decides: check-attr prints set for a bare
 // filter and for filter=set alike, and git runs a driver named set for the second only, so set, unset, and unspecified
 // count when a driver bears that name; for a bare attribute git runs no driver, and the caller finds the bytes unchanged.
 // Line endings and the $Id$ keyword change only what a checkout writes again, so they lose nothing and are no concern of
-// the paths this keeps. They come as a map to the driver's name, which hiddenBytes disables to see what it changes.
-function filtered(paths) {
-  if (!paths.length) return new Map();
-  const fields = git(['check-attr', '-z', '--stdin', 'filter'], { input: nul(paths) }).split('\0');
+// the names this keeps. They come as a map to the driver's name, which hiddenBytes disables to see what it changes.
+function filtered(names) {
+  if (!names.length) return new Map();
+  const fields = listing(['check-attr', '-z', '--stdin', 'filter'], { input: Buffer.from(nul(names), 'latin1') });
   const named = new Map();
   for (let i = 0; i + 2 < fields.length; i += 3) named.set(fields[i], fields[i + 2]);
-  // Each record is a key, a newline, and the value; a driver's name may hold dots and any character, so [^] matches it.
-  const defined = new Set(git(['config', '-z', '--get-regexp', '^filter\\..*\\.(clean|process)$'], { none: true }).split('\0')
+  // Each record is a key, a newline, and the value; a driver's name may hold dots and any character, so [^] matches it, and
+  // git's own pattern matches bytes that are no UTF-8 only in the C locale.
+  const defined = new Set(listing(['config', '-z', '--get-regexp', '^filter\\..*\\.(clean|process)$'], { none: true, env: { ...baseEnv, LC_ALL: 'C' } })
     .filter(Boolean).map((record) => /^filter\.([^]*)\.(?:clean|process)$/.exec(record.split('\n')[0])[1]));
-  return new Map(paths.filter((path) => defined.has(named.get(path))).map((path) => [path, named.get(path)]));
+  return new Map(names.filter((name) => defined.has(named.get(name))).map((name) => [name, named.get(name)]));
 }
 // The names hash-object --stdin-paths reads, one per line, quoted where they hold a quote, a backslash, or a line break.
-const stdinPaths = (paths) => paths.map((path) => `"${path.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"\n`).join('');
+const stdinPaths = (names) => Buffer.from(names.map((name) => `"${name.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n').replace(/\r/g, '\\r')}"\n`).join(''), 'latin1');
 // A word as git quotes it in GIT_CONFIG_PARAMETERS (sq_quote_buf): in single quotes, where a quote or an exclamation
 // mark gets a backslash between two closed quotes.
 const quoted = (text) => `'${text.replace(/'/g, "'\\''").replace(/!/g, "'\\!'")}'`;
@@ -348,33 +607,45 @@ function withoutDriver(name) {
 // again. A path under a link reads another file, one of the link's target, so it is no file of the working tree and is
 // passed over. hash-object reads a path per line, and unquotes one that starts with a quote.
 function hiddenBytes(changes) {
-  const drivers = filtered(Object.keys(changes).filter((path) => changes[path].before?.startsWith('100') && inRealFolders(path) && onDisk(path)?.isFile()));
-  const paths = [...drivers.keys()];
-  if (!paths.length) return [];
-  const input = stdinPaths(paths);
+  const files = new Map(changes[BYTES].filter(({ name, before }) => before?.startsWith('100') && inRealFolders(name, look) && look(name)?.isFile())
+    .map(({ name, before }) => [name, before.split(' ')[1]]));
+  const drivers = filtered([...files.keys()]);
+  const names = [...drivers.keys()];
+  if (!names.length) return [];
+  const input = stdinPaths(names);
   const raw = git(['hash-object', '--no-filters', '--stdin-paths'], { input }).split('\n');
   const cleaned = git(['hash-object', '--stdin-paths'], { input }).split('\n');
   // One call per driver, since the settings that disable it are its own.
   const unchanged = new Set();
-  for (const name of new Set(drivers.values())) {
-    const env = withoutDriver(name);
-    const asked = paths.map((_, i) => i).filter((i) => drivers.get(paths[i]) === name && raw[i] !== cleaned[i]);
+  for (const driver of new Set(drivers.values())) {
+    // The environment carries no name that is no UTF-8, so such a driver is not disabled.
+    const env = isText(driver) ? withoutDriver(asText(driver)) : null;
+    const asked = names.map((_, i) => i).filter((i) => drivers.get(names[i]) === driver && raw[i] !== cleaned[i]);
     if (!env || !asked.length) continue;
-    const bare = git(['hash-object', '--stdin-paths'], { input: stdinPaths(asked.map((i) => paths[i])), env }).split('\n');
+    const bare = git(['hash-object', '--stdin-paths'], { input: stdinPaths(asked.map((i) => names[i])), env }).split('\n');
     asked.forEach((i, j) => {
-      if (bare[j] === cleaned[i]) unchanged.add(paths[i]);
+      if (bare[j] === cleaned[i]) unchanged.add(names[i]);
     });
   }
-  return paths.filter((path, i) => {
-    if (raw[i] === cleaned[i] || unchanged.has(path)) return false;
+  return names.filter((name, i) => {
+    if (raw[i] === cleaned[i] || unchanged.has(name)) return false;
     // One call per file, since the sizes cat-file --batch --filters prints are those of the blobs, not of the output.
     try {
-      const checkout = git(['cat-file', '--filters', `--path=${path}`, changes[path].before.split(' ')[1]], { binary: true, env: storeEnv() });
-      return !checkout.equals(readFileSync(join(root, path)));
+      return !checkedOut(name, files.get(name)).equals(readFileSync(bytePath(name)));
     } catch {
       return true; // No checkout of the entry to compare with, so nothing shows that these bytes survive it.
     }
-  });
+  }).map(asText);
+}
+// What a checkout writes for a blob at a name. No argument carries a name that is no UTF-8, so git reads that one from a
+// line of its input, and prints a line before the contents and a line break after them; a line loses a blank the name
+// starts with and a carriage return it ends with, and ends at a line break in it, so there the checkout stays unknown.
+function checkedOut(name, object) {
+  const options = { binary: true, env: storeEnv() };
+  if (isText(name)) return git(['cat-file', '--filters', `--path=${asText(name)}`, object], options);
+  if (/^[ \t]|\n|\r$/.test(name)) throw new Error('a line cannot name this file');
+  const printed = git(['cat-file', '--batch', '--filters'], { ...options, input: Buffer.from(`${object} ${name}\n`, 'latin1') });
+  return printed.subarray(printed.indexOf('\n') + 1, -1);
 }
 // Refuses, before anything is written, the files of changes whose bytes a clean filter hides.
 export function requireVisible(changes, subject, action, outcome = '') {
@@ -382,6 +653,7 @@ export function requireVisible(changes, subject, action, outcome = '') {
   try {
     hidden = hiddenBytes(changes);
   } catch (error) {
+    if (error instanceof BadPatch) refuse(`${subject}: its patch ${error.wrong} and nothing of it was written${outcome}:`, [error.message]);
     refuse('The files a filter changes could not be compared with their recorded state:', [error.message.trim()]);
   }
   if (hidden.length) refuse(`${subject}: a filter git runs on these files hides bytes they hold now, which ${action} would overwrite${outcome}; keep a copy and undo those bytes, or move the files aside, first:`, hidden);
@@ -432,20 +704,20 @@ function sweepIndexes() {
 // disk, as git 2.37 and later do themselves for skip-worktree in a sparse checkout; git 2.34 and later also need
 // --sparse to take files outside a sparse checkout. A file under a link is none on disk: git add would find its entry
 // removed, so the mark stays and the entry with it.
-function clearMarks(run) {
-  const records = run(['ls-files', '-z', '-v']).split('\0').filter(Boolean);
-  const marked = (pattern) => records.filter((record) => pattern.test(record)).map((record) => record.slice(2));
+function clearMarks(run, records) {
+  const listed = records(['ls-files', '-z', '-v']);
+  const marked = (pattern) => listed.filter((record) => pattern.test(record)).map((record) => record.slice(2));
   const assumed = marked(/^[hs] /);
-  const skipped = marked(/^[Ss] /).filter((path) => inRealFolders(path) && onDisk(path));
+  const skipped = marked(/^[Ss] /).filter((name) => inRealFolders(name, look) && look(name));
   // Each call clears one mark: update-index applies only the first marking option it is given.
-  if (assumed.length) run(['update-index', '-z', '--no-assume-unchanged', '--stdin'], nul(assumed));
-  if (skipped.length) run(['update-index', '-z', '--no-skip-worktree', '--stdin'], nul(skipped));
+  if (assumed.length) run(['update-index', '-z', '--no-assume-unchanged', '--stdin'], Buffer.from(nul(assumed), 'latin1'));
+  if (skipped.length) run(['update-index', '-z', '--no-skip-worktree', '--stdin'], Buffer.from(nul(skipped), 'latin1'));
 }
 const sparseOption = () => (gitAtLeast(34) ? ['--sparse'] : []);
 
-// The mode and object of each file in a tree, as "<mode> <object>" by path.
-function treeMap(run, tree) {
-  return new Map(run(['ls-tree', '-r', '-z', '--full-tree', tree]).split('\0').filter(Boolean).map((record) => {
+// The mode and object of each file in a tree, as "<mode> <object>" by name, byte for byte.
+function treeMap(records, tree) {
+  return new Map(records(['ls-tree', '-r', '-z', '--full-tree', tree]).map((record) => {
     const tab = record.indexOf('\t');
     const [mode, , object] = record.slice(0, tab).split(' ');
     return [record.slice(tab + 1), `${mode} ${object}`];
@@ -536,17 +808,14 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
   const stored = storeEnv();
   const dir = mkdtempSync(join(patchDir, `.snapshot-${process.pid}-`));
   const indexFile = join(dir, 'index');
-  const objects = transient ? join(dir, 'objects') : null;
-  const transientStore = objects
-    ? { GIT_OBJECT_DIRECTORY: objects, GIT_ALTERNATE_OBJECT_DIRECTORIES: [alternatePath(stored.GIT_OBJECT_DIRECTORY), stored.GIT_ALTERNATE_OBJECT_DIRECTORIES].join(delimiter) }
-    : {};
+  const transientStore = transient ? ownStore(join(dir, 'objects'), stored) : {};
   // Untranslated messages, so a refusal quotes git's own words whatever the user's language.
   const env = storeEnv({ GIT_INDEX_FILE: indexFile, LC_ALL: 'C', ...transientStore });
   // A split index would make writing the temporary one write a shared index into the repository.
   const run = (args, input) => git(['-c', 'core.splitIndex=false', ...args], { env, input });
+  const records = (args) => listing(['-c', 'core.splitIndex=false', ...args], { env }).filter(Boolean);
   let failure;
   try {
-    if (objects) mkdirSync(join(objects, 'pack'), { recursive: true });
     if (existsSync(realIndexPath)) {
       // Keep the index's own timestamps: git compares entries against them to rehash files changed in the
       // same second as the index was written, and a fresh timestamp would hide such a change.
@@ -556,34 +825,36 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
     }
     // The plan's own files stay out even when the repository's index tracks them, as after a commit of the work.
     if (planInside) run(['rm', '--cached', '-r', '-f', '-q', '--ignore-unmatch', '--', `:(literal)${planPath}`]);
-    clearMarks(run);
+    clearMarks(run, records);
     // A base that cannot be read has no entry, which requireSnapshot reports.
     let baseEntries = new Map();
     if (base) {
       try {
-        baseEntries = treeMap(run, base);
+        baseEntries = treeMap(records, base);
       } catch {
         // Reported there.
       }
     }
     const adoptedKeys = new Set(adopted.map(pathKey));
-    const listed = run(['ls-files', '-z', '--stage']).split('\0').filter(Boolean)
-      .map((record) => [record.slice(0, record.indexOf(' ')), record.slice(record.indexOf('\t') + 1)]);
-    const indexed = listed.map(([, path]) => path);
+    // Each file the index tracks, as its mode, its name as text, and its name byte for byte, by which it is told from base's
+    // files and taken out, since git passes over a name it does not hold, and the file would then be deleted.
+    const listed = records(['ls-files', '-z', '--stage'])
+      .map((record) => [record.slice(0, record.indexOf(' ')), record.slice(record.indexOf('\t') + 1)]).map(([mode, name]) => [mode, asText(name), name]);
     const wasUntracked = untracked && untrackedBefore(untracked);
     // A file tracked since the before record that was untracked then is out of the index before git add reads it, so
     // nothing hashes it, and so is, with leaveNew, a new file other than a nested repository; an adopted one comes back
     // below. One base holds was tracked then, since requireIndexed refused any that stood out of the index, and matches
     // an untracked name only as another spelling of it, such as a decomposed café.md beside a tracked composed one where
     // git keeps decomposed names on macOS.
-    const baseKeys = new Set([...baseEntries.keys()].map(pathKey));
-    const staged = new Set(wasUntracked ? indexed.filter((path) => wasUntracked(path) && !baseKeys.has(pathKey(path))) : []);
+    const baseKeys = new Set([...baseEntries.keys()].map(nameKey));
+    const fresh = listed.filter(([, , name]) => !baseKeys.has(nameKey(name)));
+    const staged = new Set(wasUntracked ? fresh.filter(([, path]) => wasUntracked(path)).map(([, , name]) => name) : []);
     const added = leaveNew
-      ? listed.filter(([mode, path]) => mode !== '160000' && !staged.has(path) && !baseKeys.has(pathKey(path)) && !adoptedKeys.has(pathKey(path))).map(([, path]) => path)
+      ? fresh.filter(([mode, , name]) => mode !== '160000' && !staged.has(name) && !adoptedKeys.has(nameKey(name))).map(([, , name]) => name)
       : [];
-    const dropped = new Set([...staged, ...added, ...leftTracked]);
-    if (dropped.size) run(['update-index', '--force-remove', '-z', '--stdin'], nul([...dropped]));
-    const tracked = indexed.filter((path) => !dropped.has(path));
+    const dropped = new Set([...staged, ...added, ...leftTracked.map(asBytes)]);
+    if (dropped.size) run(['update-index', '--force-remove', '-z', '--stdin'], Buffer.from(nul([...dropped]), 'latin1'));
+    const tracked = listed.filter(([, , name]) => !dropped.has(name));
     // Naming an ignored path in an exclude pathspec would make git add fail, so the plan is named only when it is not.
     const planExcluded = planInside && spawnSync('git', ['check-ignore', '-q', planPath], { cwd: root, env: baseEnv }).status !== 0;
     // With nothing tracked, git add -u takes its pathspec for one that matches no file.
@@ -593,7 +864,7 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
     // git add skips a nested repository that .gitmodules marks ignore = all, whatever the configuration says, so each
     // one the index tracks takes the commit it has checked out, as git add takes it for any other; a folder that is no
     // repository of its own, or one with no commit, keeps its entry, as git add keeps it.
-    const links = listed.filter(([mode, path]) => mode === '160000' && !dropped.has(path) && inRealFolders(path) && onDisk(path)?.isDirectory())
+    const links = listed.filter(([mode, path, name]) => mode === '160000' && !dropped.has(name) && inRealFolders(path) && onDisk(path)?.isDirectory())
       .flatMap(([, path]) => {
         const folder = join(root, path);
         const head = ownRepository(folder) ? nestedGit(folder, ['rev-parse', '--verify', '-q', 'HEAD']).stdout?.trim() : '';
@@ -605,12 +876,12 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
     const taken = adopted.filter((path) => inRealFolders(path) && !onDisk(path)?.isDirectory());
     if (taken.length) run(['update-index', '--add', '--remove', '-z', '--stdin'], nul(taken));
     // Preserve the before entries without adding the foreign files' current bytes to any snapshot object.
-    if (leftTracked.length) run(['update-index', '-z', '--index-info'], leftTracked.map((path) => `${baseEntries.get(path)}\t${path}\0`).join(''));
+    if (leftTracked.length) run(['update-index', '-z', '--index-info'], leftTracked.map((path) => `${baseEntries.get(asBytes(path))}\t${path}\0`).join(''));
     const tree = run(['write-tree']).trim();
     // An adopted file comes back below, so it is no file left out.
-    const entries = wanted.length ? treeEntries(run, tree, wanted) : {};
-    const changes = changesFrom ? parseRaw(run([...SNAPSHOT_DIFF, '-z', '--raw', '--no-abbrev', changesFrom, tree])) : null;
-    return { tree, entries, changes, staged: [...staged].filter((path) => !adoptedKeys.has(pathKey(path))), added };
+    const entries = wanted.length ? treeEntries(records, tree, wanted) : {};
+    const changes = changesFrom ? parseRaw(records([...SNAPSHOT_DIFF, '-z', '--raw', '--no-abbrev', changesFrom, tree])) : null;
+    return { tree, entries, changes, staged: [...staged].filter((name) => !adoptedKeys.has(nameKey(name))).map(asText), added: added.map(asText) };
   } catch (error) {
     failure = error;
   } finally {
@@ -619,22 +890,48 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
   refuse('The working tree could not be captured as a snapshot:', [failure.message.trim()]);
 }
 
+// Why objects git does not find may stand all the same in patch/objects, in the repository, or in one of its alternates,
+// or nothing where none can hold one: its file stands there, or a pack that could hold it is damaged or lacks its index,
+// or this user cannot read one of them, which git may not say.
+function hiding(ids) {
+  try {
+    const alternates = git(['-c', 'core.quotePath=false', 'count-objects', '-v'], { env: storeEnv() }).split('\n').filter((line) => line.startsWith('alternate: '))
+      .map((line) => line.slice('alternate: '.length)).map((path) => (path.startsWith('"') ? JSON.parse(path) : path));
+    for (const folder of [store.GIT_OBJECT_DIRECTORY, ...alternates]) {
+      for (const id of ids) {
+        const file = join(folder, id.slice(0, 2), id.slice(2));
+        if (lstatSync(file, { throwIfNoEntry: false })) return `${file} stands there, and git does not read it`;
+      }
+      const packs = join(folder, 'pack');
+      const names = statSync(packs, { throwIfNoEntry: false }) ? readdirSync(packs).filter((name) => /\.(?:idx|pack)$/.test(name)) : [];
+      for (const name of new Set(names.map((found) => found.replace(/idx$/, 'pack')))) git(['verify-pack', join(packs, name)]);
+    }
+  } catch (error) {
+    return error.message.trim();
+  }
+  return null;
+}
 // Refuses a snapshot missing objects that it shared with the repository, such as a file staged before it, and that
 // git gc pruned there once nothing else used them; every object the snapshot wrote itself stays in patch/objects. A
 // partial clone's objects that its promisor remote still holds, such as blobs outside a sparse checkout, are no loss.
+// A snapshot whose own tree is gone is a bad object to a git such as 2.39 and a missing one to a git such as 2.47, in
+// git's untranslated words, and either may answer the same for one it finds and cannot read, which hiding tells. Whatever
+// else git says, such as of a broken line of objects/info/alternates or the trace GIT_TRACE asks for, decides nothing.
 export function requireSnapshot(tree, label) {
-  let listed;
-  try {
-    listed = git(['rev-list', '--objects', '--missing=print', tree], { env: storeEnv() });
-  } catch (error) {
-    // Such as a git too old for --missing=print, or a snapshot name that is no object.
-    refuse(`${label} ${tree} could not be read from patch/objects or the repository:`, [error.message.trim()]);
-  }
-  const missing = listed.split('\n').filter((line) => line.startsWith('?')).map((line) => line.slice(1));
+  const listed = spawnSync('git', ['rev-list', '--objects', '--missing=print', tree], { cwd: root, encoding: 'utf8', maxBuffer: MAX_BUFFER, env: storeEnv({ LC_ALL: 'C' }) });
+  const said = listed.error?.message ?? listed.stderr.trim();
+  const gone = listed.status === 128 && said.split(/\r?\n/).includes(`fatal: bad object ${tree}`);
+  const missing = gone ? [tree] : (listed.stdout ?? '').split('\n').filter((line) => line.startsWith('?')).map((line) => line.slice(1));
+  const unreadable = (reasons) => refuse(`${label} ${tree} could not be read from patch/objects or the repository:`, reasons.filter(Boolean));
+  // Any other failure is no pruned object, such as a git too old for --missing=print, or a snapshot name that is no object.
+  if (listed.error || (listed.status !== 0 && !gone)) unreadable([said]);
   // The snapshot's own tree is never a promisor's: a clean tree's snapshot is a commit's tree, which gc can prune.
   const promised = () => !missing.includes(tree)
     && spawnSync('git', ['rev-list', '--objects', '--missing=allow-promisor', tree], { cwd: root, env: storeEnv(), stdio: 'ignore' }).status === 0;
-  if (missing.length && !promised()) refuse(`${label} ${tree} lacks objects that git gc pruned from the repository, which neither it nor patch/objects holds now:`, missing.slice(0, 5));
+  if (!missing.length || promised()) return;
+  const hidden = hiding(missing);
+  if (hidden) unreadable([said, hidden]);
+  refuse(`${label} ${tree} lacks objects that git gc pruned from the repository, which neither it nor patch/objects holds now:`, missing.slice(0, 5));
 }
 
 // On a file system that ignores case, git keeps a name's old case when only its case changes, so no patch carries
@@ -699,6 +996,7 @@ export function loadState(number) {
   }
   // Such as null, which would pass for a fragment with no record.
   if (typeof state?.files !== 'object' || state.files === null) refuse(`Fragment ${number}'s record ${file} is no fragment record: it lists no files.`);
+  withBytes(state.files, () => recordedFiles(state, patchFile(number)));
   return state;
 }
 
@@ -730,8 +1028,8 @@ export function requireClosed(action) {
 }
 
 // The mode and object of each wanted path in a tree, as rawChanges gives them, or null where the path is absent.
-function treeEntries(run, tree, paths) {
-  const entries = treeMap(run, tree);
+function treeEntries(records, tree, paths) {
+  const entries = new Map([...treeMap(records, tree)].map(([name, entry]) => [asText(name), entry]));
   return Object.fromEntries(paths.map((path) => [path, entries.get(path) ?? null]));
 }
 
