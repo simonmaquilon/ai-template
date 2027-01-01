@@ -10,11 +10,14 @@ import { patchPlan, startRepo } from './support.mjs';
 import { ok } from './prompt-plan-written-types-fixture.mjs';
 
 // Each conversion, set once stored.txt is committed with its CRLF, and the line ending it then gives a file stored with LF.
+// Under text=auto that ending is core.eol's, whose default, native, is CRLF on Windows, so each of its cases sets it.
+const textAuto = (eol) => (repo) => {
+  repo.write('.gitattributes', '* text=auto\n');
+  for (const args of [['config', 'core.eol', eol], ['add', '.gitattributes'], ['commit', '-q', '-m', 'attributes']]) ok(repo.git(...args));
+};
 const CONVERSIONS = {
-  'text=auto': ['\n', (repo) => {
-    repo.write('.gitattributes', '* text=auto\n');
-    for (const args of [['add', '.gitattributes'], ['commit', '-q', '-m', 'attributes']]) ok(repo.git(...args));
-  }],
+  'text=auto and core.eol=lf': ['\n', textAuto('lf')],
+  'text=auto and core.eol=crlf': ['\r\n', textAuto('crlf')],
   'core.autocrlf=true': ['\r\n', (repo) => ok(repo.git('config', 'core.autocrlf', 'true'))],
 };
 const bytes = (repo) => ['pruned.txt', 'stored.txt'].map((name) => readFileSync(join(repo.dir, name), 'latin1'));
