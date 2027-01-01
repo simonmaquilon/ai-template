@@ -11,9 +11,10 @@
 // role differs from what .scripts/copilot-agents.mjs generates from the sources under .agents/copilots/, the tool versions
 // check, which fails when .agents/tool-versions.json is malformed, the junk files check, which fails when Git tracks a system junk file
 // or the root .gitignore lacks a pattern of .scripts/junk-files.mjs, and the
-// source-file limit, which receives the arguments given here, such as --base <revision>, except --only and its values. The repeatable
-// --only <prefix> narrows the test steps to the .scripts/tests/*.test.mjs files whose name starts with a prefix, runs the
-// selected prompt-plan tests even without uncommitted changes, leaves every other step unchanged, and ends with a
+// source-file limit, which receives the arguments given here, such as --base <revision>, but --only, --except and their values.
+// The repeatable --only <prefix> narrows the test steps to the .scripts/tests/*.test.mjs files whose name starts with a prefix
+// and runs the selected prompt-plan tests even without uncommitted changes; the repeatable --except <prefix>, which cannot be
+// combined with it, leaves those files out without forcing any. Either one leaves every other step unchanged and ends with a
 // PARTIAL line, so a run with it never closes a change. Exits with status 1 when any
 // step fails, and with status 3 when the only problem is a step the environment
 // blocked, such as a sandbox that denies writes under .git or .temp, which never
@@ -21,7 +22,7 @@
 // than the prompt-plan ones run a second time, in a step of their own that preloads .scripts/tests/simulate-windows.mjs,
 // which makes WINDOWS of .scripts/tests/support.mjs true in the process that runs them and in no process they start, so
 // that the tests that act as Windows run before the continuous integration of Windows does; the step takes the same --only
-// and the same git check as the first, and on Windows it is reported as SKIP, since that run already is Windows.
+// or --except and the same git check as the first, and on Windows it is reported as SKIP, since that run already is Windows.
 
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -31,24 +32,33 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 // The checks belong to the repository holding this script, whatever directory it starts in.
 process.chdir(resolve(dirname(fileURLToPath(import.meta.url)), '..'));
 const all = readdirSync(join('.scripts', 'tests')).filter((name) => name.endsWith('.test.mjs'));
-const only = [];
+const prefixes = { '--only': [], '--except': [] };
 const rest = [];
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
-  if (args[i] !== '--only') rest.push(args[i]);
-  else if (args[i + 1]) only.push(args[++i]);
+  if (!Object.hasOwn(prefixes, args[i])) rest.push(args[i]);
+  else if (args[i + 1]) prefixes[args[i]].push(args[++i]);
   else {
-    console.error('--only needs a test-file name prefix');
+    console.error(`${args[i]} needs a test-file name prefix`);
     process.exit(1);
   }
 }
-// A prefix only filters the folder listing and is never used as a path.
-const unmatched = only.find((prefix) => !all.some((name) => name.startsWith(prefix)));
-if (unmatched !== undefined) {
-  console.error(`--only: no test file starts with "${unmatched}"`);
+const { '--only': only, '--except': except } = prefixes;
+if (only.length && except.length) {
+  console.error('--only and --except cannot be combined');
   process.exit(1);
 }
-const names = only.length ? all.filter((name) => only.some((prefix) => name.startsWith(prefix))) : all;
+const option = only.length ? '--only' : '--except';
+const given = prefixes[option];
+// A prefix only filters the folder listing and is never used as a path.
+const unmatched = given.find((prefix) => !all.some((name) => name.startsWith(prefix)));
+if (unmatched !== undefined) {
+  console.error(`${option}: no test file starts with "${unmatched}"`);
+  process.exit(1);
+}
+const matches = (name) => given.some((prefix) => name.startsWith(prefix));
+const names = only.length ? all.filter(matches) : all.filter((name) => !matches(name));
+const none = (kind) => (only.length ? `no ${kind} test file matches --only` : `no ${kind} test file is left by --except`);
 const inTests = (list) => list.map((name) => join('.scripts', 'tests', name));
 const planNames = names.filter((name) => name.startsWith('prompt-plan-'));
 const hookNames = names.filter((name) => !planNames.includes(name));
@@ -56,7 +66,8 @@ const tests = inTests(hookNames);
 // The prompt-plan skill tests take most of the run, so a local run skips them unless the prompt-plan skill, the prompt
 // skill that its tests read, .scripts/safe-fs.mjs, which a script of the skill imports, those tests, or the helpers
 // they share have uncommitted changes; a test that reads anything else is named plan-rules-* and runs with the rest.
-// Continuous integration, which sets CI=true, always runs them.
+// With CI=true, a run without --only or --except always runs them; continuous integration runs them in a job of their own,
+// with --only.
 // git reads the whole tests folder so that a deleted test counts, and the lines are filtered here.
 const planStatus = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs', 'status', '--porcelain',
   '--untracked-files=all', '--', '.agents/skills/prompt-plan', '.agents/skills/prompt', '.scripts/safe-fs.mjs',
@@ -64,8 +75,8 @@ const planStatus = spawnSync('git', ['--no-optional-locks', '--literal-pathspecs
 const planChanged = new RegExp('\\.agents/skills/prompt(?:-plan)?/'
   + '|\\.scripts/safe-fs\\.mjs"?(?=\\s|$)'
   + '|\\.scripts/tests/(?:support\\.mjs|prompt-plan-[^/"\\n]*\\.mjs)"?(?=\\s|$)');
-const planSkip = only.length ? (planNames.length ? null : 'no prompt-plan test file matches --only')
-  : process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
+const planSkip = given.length && !planNames.length ? none('prompt-plan')
+  : !only.length && process.env.CI !== 'true' && planStatus.status === 0 && !planChanged.test(planStatus.stdout)
   ? 'no uncommitted change in .agents/skills/prompt, .agents/skills/prompt-plan, .scripts/safe-fs.mjs, '
     + '.scripts/tests/support.mjs or .scripts/tests/prompt-plan-*.mjs; CI=true runs them'
   : null;
@@ -90,7 +101,7 @@ const gitBlock = gitBlocked();
 
 // The preload marks only the process that runs the tests, never the ones they start; on Windows the normal step already is Windows.
 const simulated = pathToFileURL(resolve('.scripts', 'tests', 'simulate-windows.mjs')).href;
-const noHookTests = only.length && !tests.length ? 'no hook test file matches --only' : null;
+const noHookTests = given.length && !tests.length ? none('hook') : null;
 
 const steps = [
   ['hook tests', ['--test', ...tests], (run) => run.status === 0, noHookTests, gitBlock],
@@ -130,7 +141,7 @@ for (const [name, args, passes, skip, block] of steps) {
   failed ||= !ok;
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}`);
 }
-if (only.length) {
-  console.log(`PARTIAL: selected ${names.length} of ${all.length} test files; run without --only before closing a change`);
+if (given.length) {
+  console.log(`PARTIAL: selected ${names.length} of ${all.length} test files; run without ${option} before closing a change`);
 }
 process.exit(failed ? 1 : blocked ? 3 : 0);
