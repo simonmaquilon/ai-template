@@ -19,7 +19,7 @@ const refused = (result, pattern) => {
   assert.doesNotMatch(result.stderr, /^\s+at /m, 'the refusal carries a stack trace');
 };
 const state = (plan, number) => JSON.parse(readFileSync(join(plan, 'patch', `${number}.state`), 'utf8'));
-const OUT_OF_INDEX = (what, path) => new RegExp(`the index no longer tracks these files of ${what}, which stay on disk, and no patch can carry taking a file out of the index; track each again with git add -- <file>, with -f for an ignored one, and leave taking it out of the index until after closing[^\\n]*:\\n {2}${path}`);
+const OUT_OF_INDEX = (what, path) => new RegExp(`the index no longer tracks these files of ${what}, which stay on disk, and no patch can carry taking a file out of the index; track each again with git --literal-pathspecs add -- <file>, with -f for an ignored one, and leave taking it out of the index until after closing[^\\n]*:\\n {2}${path}`);
 
 test('prompt-plan left index: a commit that stops tracking output a fragment rebuilt is refused until git add -f tracks it again', (t) => {
   const repo = startRepo(t, { 'kept.txt': 'before\n', 'a.txt': 'one\n', 'dist/bundle.js': 'v0\n' });

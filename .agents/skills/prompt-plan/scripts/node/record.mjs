@@ -40,9 +40,9 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import {
-  NAMES, PARTIAL, PartialWrite, READ_ALIKE, adoptedFiles, asBytes, asListed, asText, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders, isText,
+  BYTES, NAMES, PARTIAL, PartialWrite, READ_ALIKE, adoptedFiles, asBytes, asListed, asText, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders, isText,
   listing, loadState, look, nameKey, nestedGit, newUntracked, obstructed, onDisk, outsideIndex, ownRepository, patchBetween, patchFile, pathKey, planPath, position, rawChanges, readAlike, readAs, recorded,
-  TRACK_AGAIN, TWO_SPELLINGS, refuse, requireCaseConfig, requireIndexed, requireOneSpelling, requireRoot, requireSnapshot, requireVisible, root, selectFragments, shellName, snapshotTree, stateFile, storeEnv, untrackedBefore, untrackedFile,
+  TRACK_AGAIN, TWO_SPELLINGS, refuse, requireCaseConfig, requireIndexed, requireOneSpelling, requireRoot, requireSnapshot, requireVisible, root, selectFragments, shellName, shellNames, shellPath, snapshotTree, stateFile, storeEnv, untrackedBefore, untrackedFile,
   planDir, untrackedList, untrackedNow, writePatch,
 } from './common.mjs';
 
@@ -113,6 +113,9 @@ const beforeRecord = () => {
 const report = (heading, lines) => {
   if (lines.length) console.log([`Fragment ${number}: ${heading}:`, ...lines].join('\n  '));
 };
+// A path of changes as a message shows it for a command, with the bytes the changes hold it by; absent, the side where
+// it is null, tells it there from another that reads the same.
+const shownIn = (path, changes, absent) => shellNames(path, () => changes[BYTES].filter((file) => !absent || file[absent] === null).map(({ name }) => name));
 
 const literalPath = (path) => !/[:\\\x00-\x1f\x7f]/.test(path) && path.split('/').every((part) => part && !['.', '..', '.git'].includes(part.toLowerCase()));
 const overlaps = (path, owned) => path === owned || path.startsWith(`${owned}/`) || owned.startsWith(`${path}/`);
@@ -223,7 +226,7 @@ async function requirePassingCheck() {
   const problem = usable ? (await import(pathToFileURL(stateHelper).href)).inputProblem?.(planDir, root) : null;
   const why = problem ? `its evidence inputs cannot be fingerprinted, so no check run is current: ${problem.replace(/\.$/, '')}`
     : latest ? `its latest check run after the before record, ${latest.name}, ${reason}` : 'no run of its check after the before record passed';
-  refuse(`Refusing to record fragment ${number}: ${why}. Run "node ${shown}" from the project root, fix what it reports, and record again.`);
+  refuse(`Refusing to record fragment ${number}: ${why}. Run the command below from the project root, fix what it reports, and record again:`, [`node ${shellPath(shown)}`]);
 }
 
 // A fragment that declares test paths records only once review/ holds the red receipt that check/evidence.mjs wrote for
@@ -264,7 +267,8 @@ async function requireRedEvidence() {
   });
   if (valid) return;
   const shown = inPlan(planPath) ? `${planPath}/check/evidence.mjs` : join(planDir, 'check', 'evidence.mjs');
-  refuse(`Refusing to record fragment ${number}: it declares test paths and review/ holds no red receipt for its before record. Before the implementation, run from the project root "node ${shown} ${number} red ${declared.map((path) => `--test-path ${path}`).join(' ')} --expect <failure text> -- <command> <args>", which writes ${number}-tests-before-<UTC timestamp>.log and its .json receipt; a receipt that is not red, whose log changed, or taken for other test paths or another before record does not count.`);
+  refuse(`Refusing to record fragment ${number}: it declares test paths and review/ holds no red receipt for its before record. Before the implementation, run the command below from the project root, which writes ${number}-tests-before-<UTC timestamp>.log and its .json receipt; a receipt that is not red, whose log changed, or taken for other test paths or another before record does not count:`,
+    [`node ${shellPath(shown)} ${number} red ${declared.map((path) => `--test-path ${shellPath(path)}`).join(' ')} --expect <failure text> -- <command> <args>`]);
 }
 
 // Sets the status of the fragment's row in build/00-index.md, the row whose first cell links NN-<slug>.md, to done; with
@@ -299,14 +303,37 @@ function listChanged(from) {
   }
 }
 
-// The nested repositories of a snapshot with work of their own not committed, which no patch carries either.
-// Only a folder that is a repository of its own counts, and status runs without the optional locks that would rewrite
-// any index.
-const dirtyNested = (tree) => git(['ls-tree', '-r', '-z', '--full-tree', tree], { env: storeEnv() }).split('\0')
+// The nested repositories of a snapshot, each with whether it has work of its own not committed, which no patch carries
+// either, or null where that is unknown, as under a name that is no UTF-8, where git cannot be run here. Only a folder
+// that holds a repository of its own counts, which snapshotTree refuses if git cannot read it.
+const nestedWork = (tree) => listing(['ls-tree', '-r', '-z', '--full-tree', tree], { env: storeEnv() })
   .filter((record) => record.startsWith('160000 '))
   .map((record) => record.slice(record.indexOf('\t') + 1))
-  .filter((path) => onDisk(path)?.isDirectory() && ownRepository(join(root, path))
-    && nestedGit(join(root, path), ['--no-optional-locks', 'status', '--porcelain']).stdout?.trim());
+  .filter((name) => look(name)?.isDirectory() && look(`${name}/.git`))
+  .map((name) => [asText(name), isText(name) ? ownWork(join(root, asText(name))) : null]);
+// git status runs without the optional locks that would rewrite any index, and not at all where a file has a filter
+// attribute, whose program it would run on the files it compares. Asked about a repository nested in this one, it would
+// run another status there, so each of those is asked here in turn.
+function ownWork(folder) {
+  const ask = (args, input) => {
+    const result = nestedGit(folder, ['--no-optional-locks', ...args], { encoding: 'latin1', input });
+    return result.status === 0 && !/^error: Could not read /m.test(result.stderr) ? result.stdout : null;
+  };
+  const listed = ask(['ls-files', '--stage', '-z']);
+  if (listed === null) return null;
+  const records = listed.split('\0').filter(Boolean);
+  const names = records.map((record) => record.slice(record.indexOf('\t') + 1));
+  const attributes = ask(['check-attr', '--stdin', '-z', '-a'], Buffer.from(names.map((name) => `${name}\0`).join(''), 'latin1'));
+  const filtered = attributes === null || attributes.split('\0').some((field, i) => i % 3 === 1 && field === 'filter');
+  const status = filtered ? null : ask(['status', '--porcelain', '--ignore-submodules=dirty']);
+  const inner = names.filter((_, i) => records[i].startsWith('160000 ')).map((name) => {
+    if (!isText(name)) return null;
+    const nested = join(folder, asText(name));
+    return ownRepository(nested) && ownWork(nested);
+  });
+  if (status?.trim() || inner.includes(true)) return true;
+  return status === null || inner.includes(null) ? null : false;
+}
 
 if (phase === 'before') {
   // Done fragments are append-only: later records build on this one's, so it is never recorded again.
@@ -322,18 +349,23 @@ if (phase === 'before') {
   if (applied === null) refuse(`Fragment ${number} cannot start: these files match no recorded fragment state:`, mismatched.length ? mismatched : ['(a mix of states from different fragments)']);
   if (applied < prior.length) refuse(`Fragment ${number} cannot start until the fragments recorded before it are applied: run apply ${prior.slice(applied).join(', ')} first.`);
   const evidence = await beforeEvidence();
+  // Recorded, the link would be the state the fragment starts from, and no later record would name what it hides.
+  const linked = listing(['ls-files', '-z', '--stage']).filter((record) => record.startsWith('160000 '))
+    .map((record) => record.slice(record.indexOf('\t') + 1)).filter((name) => inRealFolders(name, look) && look(name)?.isSymbolicLink());
+  if (linked.length) refuse(`Fragment ${number} cannot start: a link stands in the place of these nested repositories, so nothing tells what they hold; put each back, or have the index track its link with git --literal-pathspecs add -- <file>:`, linked.map(shellName));
   let names;
   try {
     names = untrackedNow();
   } catch (error) {
     refuse(`Fragment ${number} cannot start: git cannot list the untracked files, as when the last commit's tree is missing or cannot be read, so nothing was recorded:`, [error.message.trim()]);
   }
-  const { tree } = snapshotTree({ adopted: adoptedFiles(number) });
+  const { tree, unread } = snapshotTree({ adopted: adoptedFiles(number) });
   writeFileSync(untrackedFile(number), gzipSync(JSON.stringify(names.map(asListed))));
   writeFileSync(before, `${tree}\n${root}\n${evidence}`);
   console.log(`Fragment ${number}: initial state recorded.`);
   // Files earlier fragments adopted are carried by their patches, so they are no part of this listing.
   report('untracked files that version control does not ignore, which no patch carries and which cannot be adopted later', newUntracked(untrackedBefore(adoptedFiles(number).map(asBytes))).map(asText));
+  report('nested repositories git could not read here, so nothing tells what they hold; where one lacks an object, which git is not let fetch here, run git ls-files --stage and then git status in it if you trust it, and in one whose name is no UTF-8 git cannot be run here', unread);
 } else if (phase === 'after') {
   const { tree: from, untracked } = beforeRecord();
   await requireRedEvidence();
@@ -392,8 +424,12 @@ if (phase === 'before') {
   // new file.
   const covered = [...adoptedFiles(number), ...include, ...leave, ...leave.map((path) => `${path}/`)].map(asBytes);
   const uncovered = newUntracked(untrackedBefore([...untracked, ...covered]));
-  const unnamed = uncovered.every(isText) ? '' : '; neither option can take a name that is no UTF-8, so stage such a file with git add where its work needs it, and otherwise rename it, or cover its folder with --leave where it lies in one';
-  if (uncovered.length) refuse(`Fragment ${number} has untracked files that version control does not ignore and the before record did not hold; adopt each one its work needs with --include <file>, and cover the rest with --leave <path>, a file or a folder${unnamed}:`, uncovered.map(asText));
+  const groups = [
+    ['adopt each one its work needs with --include <file>, and cover the rest with --leave <path>, a file or a folder:', uncovered.filter(isText)],
+    ['--include and --leave cannot take these, whose names are no UTF-8, so stage each one its work needs with git --literal-pathspecs add -- <file>, and rename each of the rest, or cover with --leave the folder it lies in:',
+      uncovered.filter((name) => !isText(name))],
+  ].filter(([, names]) => names.length);
+  if (groups.length) refuse(`Fragment ${number} has untracked files that version control does not ignore and the before record did not hold; ${groups.map(([message, names]) => [message, ...names.map(shellName)].join('\n  ')).join('\n')}`);
   requireSnapshot(from, `Fragment ${number}'s before snapshot`);
   // A name the list holds as text may be that of a file staged since or only read like it.
   const unsure = untracked.filter(readAs);
@@ -413,17 +449,28 @@ if (phase === 'before') {
     for (const other of fragments().filter((fragment) => fragment < number)) {
       for (const path of Object.keys(loadState(other)?.files ?? {})) spellings.set(pathKey(path), [...(spellings.get(pathKey(path)) ?? []), [other, path]]);
     }
+    const pairs = (from, to) => from.flatMap((gone) => to.map((path) => `${gone} -> ${path}`));
+    // A record whose snapshots and patch no longer give the bytes of its names is no reason to hide this refusal.
+    const shownEarlier = (other, path) => {
+      try {
+        return shownIn(path, loadState(other).files);
+      } catch {
+        return [shellPath(path)];
+      }
+    };
     const within = Object.keys(files).filter((name) => files[name].after === null)
-      .flatMap((gone) => (added.get(pathKey(gone)) ?? []).map((path) => `${gone} -> ${path}`));
+      .flatMap((gone) => (added.get(pathKey(gone)) ?? []).flatMap((path) => pairs(shownIn(gone, files, 'after'), shownIn(path, files, 'before'))));
     const across = Object.keys(files).filter((name) => (files[name].before === null) !== (files[name].after === null))
-      .flatMap((path) => (spellings.get(pathKey(path)) ?? []).filter(([, earlier]) => earlier !== path).map(([other, earlier]) => `earlier fragment ${other}: ${earlier} -> ${path}`));
+      .flatMap((path) => (spellings.get(pathKey(path)) ?? []).filter(([, earlier]) => earlier !== path)
+        .flatMap(([other, earlier]) => pairs(shownEarlier(other, earlier), shownIn(path, files, files[path].before === null ? 'before' : 'after'))
+          .map((pair) => `earlier fragment ${other}: ${pair}`)));
     if (within.length || across.length) {
       // The advice follows the pairs it refers to. A rename within the fragment is undone by moving the file back and
       // then belongs to the user, outside every patch; a pair across fragments is no rename to move back, since the
       // earlier fragment's record holds the other spelling. Every pair, of either kind, is reported as outside every
       // patch, which is said once for all of them. The warning sign is escaped, as its emoji form holds an invisible
       // variation selector.
-      const undo = "undo the rename by moving the file back to the old spelling, for example with git mv, record again, and make the rename after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then";
+      const undo = "undo the rename by moving the file back to the old spelling, for example with git --literal-pathspecs mv -- <new spelling> <old spelling>, record again, and make the rename after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then";
       const spell = "write the file under the spelling the earlier fragment recorded, or leave the rename until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then";
       const advice = within.length && across.length ? `for a pair that names no earlier fragment, ${undo}; for a pair that names one, ${spell}` : within.length ? undo : spell;
       refuse(`Refusing to record fragment ${number}: a rename that only changes case, of a file or of a folder, cannot be recorded on this file system, since apply and revert cannot replay it. Renamed only in case:\n  ${[...within, ...across].join('\n  ')}\nTo record it, ${advice}. Report every pair above as \u26a0\ufe0f outside every patch.`);
@@ -436,7 +483,7 @@ if (phase === 'before') {
     const alike = readAlike(changes, twoSpellings);
     if (alike.length) refuse(`Refusing to record fragment ${number}: it changed ${READ_ALIKE}:`, alike);
     const doubled = Object.keys(changes).filter((path) => twoSpellings.has(pathKey(path)));
-    if (doubled.length) refuse(`Refusing to record fragment ${number}: it changed ${TWO_SPELLINGS}:`, doubled);
+    if (doubled.length) refuse(`Refusing to record fragment ${number}: it changed ${TWO_SPELLINGS}:`, doubled.flatMap((path) => shownIn(path, changes)));
   };
   // Both checks run first on a snapshot that stores nothing, so a refusal leaves in patch/objects no object of a file it
   // read, such as one --include named, and then on the recorded one, which a file changed meanwhile could set apart.
@@ -457,7 +504,10 @@ if (phase === 'before') {
   console.log(`Fragment ${number}: ${Object.keys(files).length} file(s) in ${number}.patch and ${number}.state.`);
   markDone();
   report('nested repositories, whose contents no patch carries, so apply and revert refuse them', gitlinks(files));
-  report('nested repositories with uncommitted work of their own, which no patch carries', dirtyNested(to));
+  const work = nestedWork(to);
+  report('nested repositories with uncommitted work of their own, which no patch carries', work.filter(([, own]) => own).map(([path]) => path));
+  report('nested repositories that may hold uncommitted work of their own, which no patch carries; git could not tell without starting a program that the repository\'s own configuration names, such as a filter, or fetching an object the repository lacks, so look in each by hand',
+    work.filter(([, own]) => own === null).map(([path]) => path));
   report('renamed only in case, which git does not record on this file system, so no patch carries the new names', caseOnlyRenames(to));
   report('files staged since its before record that the working tree held untracked then, or created inside a folder it held untracked whole, which no patch carries', staged.map(asText));
   report('foreign tracked files left outside the patch', leftTracked);
@@ -476,7 +526,7 @@ if (phase === 'before') {
   const leftTracked = trackedExclusions(initial);
   const twoSpellings = requireOneSpelling(`Refusing to restore fragment ${number}`, initial, 'its before snapshot');
   requireIndexed(initial, `Refusing to restore fragment ${number}`, 'its before snapshot',
-    'track each again with git add -- <file>, with -f for an ignored one, after keeping a copy of any that holds work that is not the fragment\'s, since the restore then writes the before snapshot\'s contents over it');
+    'track each again with git --literal-pathspecs add -- <file>, with -f for an ignored one, after keeping a copy of any that holds work that is not the fragment\'s, since the restore then writes the before snapshot\'s contents over it');
   // A file staged during the fragment is as much left in place as an untracked one, since a restore writes nothing to it.
   const { tree: now, added, staged } = snapshotTree({ base: initial, adopted: adoptedFiles(number), untracked, leaveNew: true, leftTracked });
   requireSnapshot(initial, `Fragment ${number}'s before snapshot`);
@@ -485,7 +535,7 @@ if (phase === 'before') {
   if (alike.length) refuse(`Refusing to restore fragment ${number}: its way back changes ${READ_ALIKE}:`, alike);
   // Both entries of such a file read the one file on disk, so the way back would write it twice over.
   const doubled = Object.keys(changes).filter((path) => twoSpellings.has(pathKey(path)));
-  if (doubled.length) refuse(`Refusing to restore fragment ${number}: its way back changes ${TWO_SPELLINGS}:`, doubled);
+  if (doubled.length) refuse(`Refusing to restore fragment ${number}: its way back changes ${TWO_SPELLINGS}:`, doubled.flatMap((path) => shownIn(path, changes)));
   const nested = gitlinks(changes);
   if (nested.length) refuse(`Refusing to restore fragment ${number}: a patch cannot carry a nested repository's contents; set each by hand:`, nested);
   // Snapshots hash through clean filters, so a file can match the state restored from although a filter hides bytes that
@@ -518,16 +568,16 @@ if (phase === 'before') {
   const initialNames = listing(['ls-tree', '-r', '-z', '--name-only', '--full-tree', initial], { env: storeEnv() }).filter(Boolean);
   const known = untrackedBefore([...untracked, ...initialNames]);
   // No script writes the index, so the advice names the git command that undoes what the fragment staged.
-  report('files created since its before record, untracked or staged, left in place; delete the ones the fragment wrote, and unstage with git rm --cached -- <file> those it staged',
-    [...newUntracked(known).map(asText), ...added]);
+  report('files created since its before record, untracked or staged, left in place; delete the ones the fragment wrote, and unstage with git --literal-pathspecs rm --cached -- <file> those it staged',
+    [...newUntracked(known), ...added].map(shellName));
   const byName = untrackedBefore(untracked.filter((name) => !name.endsWith('/')));
-  report('files staged since its before record inside a folder it held untracked whole, which may be new, left in place; delete the ones the fragment wrote, and unstage with git rm --cached -- <file> those it staged',
-    staged.filter((name) => !byName(name)).map(asText));
-  report('files staged since its before record that the working tree held untracked by that name then, left as they are, since no snapshot reads them; unstage each with git rm --cached -- <file>, and put back by hand any the fragment changed',
-    staged.filter((name) => byName(name)).map(asText));
+  report('files staged since its before record inside a folder it held untracked whole, which may be new, left in place; delete the ones the fragment wrote, and unstage with git --literal-pathspecs rm --cached -- <file> those it staged',
+    staged.filter((name) => !byName(name)).map(shellName));
+  report('files staged since its before record that the working tree held untracked by that name then, left as they are, since no snapshot reads them; unstage each with git --literal-pathspecs rm --cached -- <file>, and put back by hand any the fragment changed',
+    staged.filter((name) => byName(name)).map(shellName));
   // A file of the initial snapshot that stood out of the index was refused before the restore, so each one here is a
   // file it wrote back where git rm or git mv had taken it out of the index and off the disk.
-  report('files written back that the index no longer tracks, as after git rm or git mv during the fragment, so they stay untracked; track each again with git add -- <file>, with -f for an ignored one',
-    outsideIndex(initialNames).map(asText));
+  report('files written back that the index no longer tracks, as after git rm or git mv during the fragment, so they stay untracked; track each again with git --literal-pathspecs add -- <file>, with -f for an ignored one',
+    outsideIndex(initialNames).map(shellName));
   report('foreign tracked files left as they are', leftTracked);
 }

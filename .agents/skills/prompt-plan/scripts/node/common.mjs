@@ -1,5 +1,6 @@
 // Helpers shared by record.mjs, apply.mjs, and revert.mjs; paths resolve from this file.
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import {
   closeSync, constants, copyFileSync, existsSync, fchmodSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync,
   readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, utimesSync,
@@ -68,16 +69,42 @@ function inGroups(args, folders, limit = 16000) {
 }
 
 // A nested repository is asked about itself, never through a variable that points git at the project's repository or
-// at a snapshot's temporary index.
-const nestedEnv = Object.fromEntries(Object.entries(baseEnv).filter(([name]) => ![
+// at a snapshot's temporary index, and without letting its own configuration, which git follows there, start a program to
+// watch its files or to fetch an object it lacks, as check/state.mjs, which a plan may lack, does and explains.
+const nestedEnv = Object.fromEntries(Object.entries({ ...baseEnv, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: randomUUID(), LC_ALL: 'C' }).filter(([name]) => ![
   'GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_PREFIX',
 ].includes(name)));
-export const nestedGit = (folder, args) => spawnSync('git', ['-C', folder, ...args], { encoding: 'utf8', env: nestedEnv });
+export const nestedGit = (folder, args, options) => spawnSync('git', ['-C', folder, '-c', 'core.fsmonitor=false', '-c', 'fetch.bundleURI=', ...args],
+  { encoding: 'utf8', maxBuffer: MAX_BUFFER, env: nestedEnv, ...options });
 // Whether a folder of the working tree is a repository of its own, not one inside the project's repository.
 export const ownRepository = (folder) => {
   const top = nestedGit(folder, ['rev-parse', '--show-toplevel']).stdout?.trim();
   return Boolean(top) && realpathSync.native(top) === realpathSync.native(folder);
 };
+// What git cannot read of a nested repository and those nested in it, each as [name, why, sound], with its name byte for
+// byte from the root: nothing where git reads them all, also before a first commit, or where the folder holds none, as
+// before git submodule update --init. It asks for what the git status that git add runs there needs, which would say so
+// too, without running it, since it can start programs. One is sound all the same where its clone is partial, so it may
+// only lack an object git would fetch, or where its name is no UTF-8, so git cannot be run in it here.
+function unread(name) {
+  const entry = look(name);
+  if (entry?.isSymbolicLink()) return [[name, 'a link stands in its place', false]];
+  if (!entry?.isDirectory() || !look(`${name}/.git`)) return [];
+  if (!isText(name)) return [[name, 'its name is no UTF-8', true]];
+  const folder = join(root, asText(name));
+  const ask = (...args) => nestedGit(folder, args, { encoding: 'latin1' });
+  const why = ({ stderr }) => asText(stderr ?? '').trim() || 'git finds no repository there';
+  if (!ownRepository(folder)) return [[name, why(ask('rev-parse', '--show-toplevel')), false]];
+  const listed = ask('ls-files', '--stage', '-z');
+  // Where HEAD gives no commit, git log tells a branch before its first one from a branch whose ref is damaged.
+  const born = ask('rev-parse', '--verify', '-q', 'HEAD').status === 0;
+  const head = born ? ask('diff-index', '--cached', 'HEAD', '--') : ask('log', '-1');
+  const unborn = !born && /^fatal: your current branch '.*' does not have any commits yet$/m.test(head.stderr);
+  // git also says error: of what it does without, such as an alternate that is gone, so only an object it lacks counts.
+  const failed = [listed, ...(unborn ? [] : [head])].find(({ status, stderr }) => status !== 0 || /^error: Could not read /m.test(stderr));
+  if (failed) return [[name, why(failed), (born || failed === listed) && ask('config', '--get-regexp', '^(extensions\\.partialclone|remote\\..*\\.promisor)$').status === 0]];
+  return listed.stdout.split('\0').filter((record) => record.startsWith('160000 ')).flatMap((record) => unread(`${name}/${record.slice(record.indexOf('\t') + 1)}`));
+}
 const configTrue = (key) => spawnSync('git', ['config', '--bool', key], { cwd: root, env: baseEnv, encoding: 'utf8' }).stdout?.trim() === 'true';
 const configFalse = (key) => spawnSync('git', ['config', '--bool', key], { cwd: root, env: baseEnv, encoding: 'utf8' }).stdout?.trim() === 'false';
 // Whether the file system that holds the working tree ignores case, told without writing anything, and once: the working
@@ -142,7 +169,19 @@ export const look = (name) => onDisk(name, bytePath(name));
 export const nameKey = (name) => (isText(name) ? pathKey(asText(name)) : `\0${name}`);
 // A name as a message shows it for a command, which a shell must take as that name and run nothing in it: as it is where
 // all its characters are plain, and otherwise in the $'...' form bash and zsh take, with what is not inert there escaped.
-export const shellName = (name) => (/^[\w./][\w./-]*$/.test(name) ? name : `$'${name.replace(/[^ "-&(-[\]-~]/g, (byte) => `\\x${byte.charCodeAt(0).toString(16).padStart(2, '0')}`)}'`);
+// A name of ASCII and composed Latin letters alone, which is then valid UTF-8 in NFC, keeps those letters in both forms, and
+// any other shows its bytes, so that it never reads like one that keeps them.
+export const shellName = (name) => {
+  const latin = /^[\0-\x7f\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f]*$/.test(asText(name));
+  if (latin && /^[\w./\x80-\xff][\w./\x80-\xff-]*$/.test(name)) return asText(name);
+  return asText(`$'${name.replace(latin ? /[\0-\x1f!'\\\x7f]/g : /[\0-\x1f!'\\\x7f-\xff]/g, (byte) => `\\x${byte.charCodeAt(0).toString(16).padStart(2, '0')}`)}'`);
+};
+export const shellPath = (path) => shellName(asBytes(path));
+// The same for a path as text, among names that hold it byte for byte: where it holds U+FFFD, each of them it can stand for.
+export const shellNames = (path, names) => {
+  const held = path.includes('\ufffd') ? [...new Set(names())].filter((name) => asText(name) === path) : [];
+  return (held.length ? held : [asBytes(path)]).map(shellName);
+};
 // What git lists with -z, with its names that way.
 export const listing = (args, options) => git(args, { binary: true, ...options }).toString('latin1').split('\0');
 // Changes, as rawChanges and a fragment's record give them, hold each file by its path as text; changes[BYTES] lists the
@@ -788,10 +827,11 @@ function ignoredAmong(paths) {
 // from a new one. ls-files --directory would collapse the mixed folder and lose its ignored files. A folder that holds
 // only ignored files is one entry too, although no rule ignores the folder itself, as *.log does for data/ with two
 // logs in it; it stays one entry only where a rule ignores it, and otherwise comes as the ignored files inside it, so
-// that a file made there later, which no rule ignores, is new. Names come byte for byte.
+// that a file made there later, which no rule ignores, is new. Names come byte for byte. status is kept from running
+// another in each nested repository the index tracks, which can start the programs that its own configuration names.
 export function untrackedNow() {
   const names = listing(['ls-files', '-z', '--others', '--exclude-standard']);
-  const records = listing(['status', '--porcelain=v1', '-z', '--ignored=traditional', '--untracked-files=normal']);
+  const records = listing(['status', '--porcelain=v1', '-z', '--ignored=traditional', '--untracked-files=normal', '--ignore-submodules=dirty']);
   const folders = [];
   for (let i = 0; i < records.length; i += 1) {
     const flags = records[i].slice(0, 2);
@@ -845,7 +885,7 @@ export const newUntracked = (wasUntracked) => listing(['ls-files', '-z', '--othe
 // with it, so they store nothing, and returns the entries of its files by name, byte for byte, and its changes since
 // changesFrom as rawChanges gives them, before that folder goes; read names, that way, other files it takes in like
 // adopted ones. It also returns staged, that way too, the files left out for having been untracked at the before record,
-// and added, those left out as new.
+// added, those left out as new, and unread, a line for each sound nested repository git cannot read here.
 export function snapshotTree({ base, adopted = [], untracked, transient = false, read = [], leaveNew = false, leftTracked = [], changesFrom } = {}) {
   sweepIndexes();
   const realIndex = git(['rev-parse', '--git-path', 'index']).trim();
@@ -902,22 +942,25 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
     const dropped = new Set([...staged, ...added, ...leftTracked.map(asBytes)]);
     if (dropped.size) run(['update-index', '--force-remove', '-z', '--stdin'], Buffer.from(nul([...dropped]), 'latin1'));
     const tracked = listed.filter(([, , name]) => !dropped.has(name));
+    // A nested repository the index tracks, whose folder stands, is no git add's: it would run git status there, which can
+    // start the programs that repository's own configuration names. That status would also fail where git cannot read the
+    // repository, which would otherwise pass for one that stands as the index holds it.
+    const links = new Set(tracked.filter(([mode, , name]) => mode === '160000' && inRealFolders(name, look) && look(name)?.isDirectory()).map(([, , name]) => name));
+    const nested = [...links].flatMap(unread);
+    const told = ([name, why]) => `${shellName(name)}: ${why}`;
+    const broken = nested.filter(([, , sound]) => !sound).map(told);
+    if (broken.length) throw new Error(['git cannot read these nested repositories, so nothing tells what they hold; repair each one first:', ...broken].join('\n  '));
     // Naming an ignored path in an exclude pathspec would make git add fail, so the plan is named only when it is not.
     const planExcluded = planInside && spawnSync('git', ['check-ignore', '-q', planPath], { cwd: root, env: baseEnv }).status !== 0;
-    // With nothing tracked, git add -u takes its pathspec for one that matches no file.
-    if (tracked.length) {
-      run(['add', '-u', ...sparseOption(), '--pathspec-from-file=-', '--pathspec-file-nul'], nul(['.', ...(planExcluded ? [`:(exclude,literal)${planPath}`] : [])]));
+    // With nothing else tracked, git add -u takes its pathspec for one that matches no file.
+    if (tracked.some(([, , name]) => !links.has(name))) {
+      const excluded = [...(planExcluded ? [asBytes(planPath)] : []), ...links].map((name) => `:(exclude,literal)${name}`);
+      run(['add', '-u', ...sparseOption(), '--pathspec-from-file=-', '--pathspec-file-nul'], Buffer.from(nul(['.', ...excluded]), 'latin1'));
     }
-    // git add skips a nested repository that .gitmodules marks ignore = all, whatever the configuration says, so each
-    // one the index tracks takes the commit it has checked out, as git add takes it for any other; a folder that is no
-    // repository of its own, or one with no commit, keeps its entry, as git add keeps it.
-    const links = listed.filter(([mode, path, name]) => mode === '160000' && !dropped.has(name) && inRealFolders(path) && onDisk(path)?.isDirectory())
-      .flatMap(([, path]) => {
-        const folder = join(root, path);
-        const head = ownRepository(folder) ? nestedGit(folder, ['rev-parse', '--verify', '-q', 'HEAD']).stdout?.trim() : '';
-        return /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(head ?? '') ? [`160000 ${head}\t${path}\0`] : [];
-      });
-    if (links.length) run(['update-index', '-z', '--index-info'], links.join(''));
+    // Each takes the commit it has checked out, also one that .gitmodules marks ignore = all, which git add skips; a folder
+    // that holds no repository, or one with no commit, keeps its entry, also where git add refuses it, as one with files
+    // staged in it.
+    if (links.size) run(['update-index', '-z', '--stdin'], Buffer.from(nul([...links]), 'latin1'));
     // update-index refuses a folder, but a path that is neither on disk nor in the index is no error: it stays absent. So
     // does one under a link, which update-index refuses, or under a file, since no file of the working tree is there.
     const taken = named.filter((name) => inRealFolders(name, look) && !look(name)?.isDirectory());
@@ -929,7 +972,7 @@ export function snapshotTree({ base, adopted = [], untracked, transient = false,
     // An adopted file comes back below, so it is no file left out.
     const entries = transient ? treeMap(records, tree) : null;
     const changes = changesFrom ? parseRaw(records([...SNAPSHOT_DIFF, '-z', '--raw', '--no-abbrev', changesFrom, tree])) : null;
-    return { tree, entries, changes, staged: [...staged].filter((name) => !adoptedKeys.has(nameKey(name))), added: added.map(asText) };
+    return { tree, entries, changes, staged: [...staged].filter((name) => !adoptedKeys.has(nameKey(name))), added, unread: nested.map(told) };
   } catch (error) {
     failure = error;
   } finally {
@@ -1170,7 +1213,7 @@ export function requireIndexed(tree, subject, what, advice) {
   } catch {
     return;
   }
-  const outside = outsideIndex(names).map(asText);
+  const outside = outsideIndex(names).map(shellName);
   if (outside.length) refuse(`${subject}: the index no longer tracks these files of ${what}, which stay on disk, and no patch can carry taking a file out of the index; ${advice}:`, outside);
 }
 // Refuses, before any snapshot, an index entry in a second spelling of a name, one the file system takes for the same
@@ -1199,21 +1242,23 @@ export function requireOneSpelling(subject, tree, what) {
   const keys = new Map([...grouped(base), ...twice].map((group) => [pathKey(group[0]), new Set(group).size > 1]));
   if (!twice.length) return keys;
   const held = new Set([...base, ...names(git(['rev-parse', '--verify', '-q', 'HEAD^{tree}'], { none: true }).trim())]);
+  const shown = (path) => shellNames(path, () => listing(['ls-files', '-z', '--cached']));
   // Where the snapshot holds no spelling of a name, one of them stays.
   const added = twice.flatMap((paths) => {
     const missing = paths.filter((path) => !held.has(path));
-    return (missing.length === paths.length ? missing.slice(1) : missing).map((path) => `${path} (beside ${paths.filter((other) => other !== path).join(', ')})`);
+    return (missing.length === paths.length ? missing.slice(1) : missing)
+      .flatMap((path) => shown(path).map((name) => `${name} (beside ${paths.filter((other) => other !== path).flatMap(shown).join(', ')})`));
   });
   const holders = tree ? `${what} and the last commit` : 'the last commit';
-  if (added.length) refuse(`${subject}: the index holds these names in a second spelling that this file system takes for the same file, which ${holders} lack, so no snapshot can tell which one the file on disk is; take each out of the index with git rm --cached -- <file>, which leaves the file on disk:`, added);
+  if (added.length) refuse(`${subject}: the index holds these names in a second spelling that this file system takes for the same file, which ${holders} lack, so no snapshot can tell which one the file on disk is; take each out of the index with git --literal-pathspecs rm --cached -- <file>, which leaves the file on disk:`, added);
   return keys;
 }
 // What to do about a change to a file the index or a snapshot holds in two spellings, which no patch can replay.
-export const TWO_SPELLINGS = 'files the index or its before snapshot holds in two spellings that this file system takes for one file, which apply, revert, and restore cannot replay; undo the fragment\'s change to each, take out of the index with git rm --cached -- <file> a spelling the before snapshot lacks, and leave the change until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then';
+export const TWO_SPELLINGS = 'files the index or its before snapshot holds in two spellings that this file system takes for one file, which apply, revert, and restore cannot replay; undo the fragment\'s change to each, take out of the index with git --literal-pathspecs rm --cached -- <file> a spelling the before snapshot lacks, and leave the change until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then';
 // The same for one of two files whose names read alike, which readAlike lists, by their bytes, among the changes.
 export const READ_ALIKE = 'files its before snapshot holds beside another whose name reads the same as text, as names that are no UTF-8 can, while the record lists files by that text and could not say which one changed; undo the fragment\'s change to each, and leave the change until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then';
 export const readAlike = (changes, keys) => changes[BYTES].filter(({ name }) => keys.get(pathKey(asText(name))) === false).map(({ name }) => shellName(name));
-export const TRACK_AGAIN ='track each again with git add -- <file>, with -f for an ignored one, and leave taking it out of the index until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then';
+export const TRACK_AGAIN = 'track each again with git --literal-pathspecs add -- <file>, with -f for an ignored one, and leave taking it out of the index until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then';
 
 export function refuse(message, mismatched = []) {
   console.error([message, ...mismatched].join('\n  '));

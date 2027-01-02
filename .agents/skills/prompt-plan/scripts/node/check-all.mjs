@@ -10,8 +10,9 @@
 // every run adds. Only a passing run is stored, and only when it ended with status 0 and wrote its log. The cache is
 // never used with --slow, for all without NN, for fragment NN itself, when the script, or a file of check/ other than
 // the NN-check and NN-measure scripts and the bundled lib, all, and evidence, calls lib's volatile( on a line that
-// reads state outside the tree, or when git cannot give the key, as with an untracked nested repository or a tracked
-// one with changes of its own. lib's volatile lists what the key cannot see.
+// reads state outside the tree, or when git cannot give the key, as with a nested repository that has changes of its own
+// or a file with a filter attribute, whose program git status would run there; in a check/ without state, any nested
+// repository. lib's volatile lists what the key cannot see.
 import { spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -55,12 +56,10 @@ const git = (args) => {
 // drivers and the submodule settings that a configuration can set, which would hide a change from it.
 const repoDigest = () => {
   try {
+    // The key cannot tell apart the changes of a tracked nested repository, and the diff would look for them by running git
+    // status there, which can start the programs that repository's own configuration names.
+    if (git(['ls-files', '--stage', '-z']).toString().split('\0').some((line) => line.startsWith('160000 '))) throw new Error('a nested repository is tracked');
     const parts = [git(['rev-parse', 'HEAD']), git(['diff', 'HEAD', '--binary', '--no-ext-diff', '--no-textconv', '--ignore-submodules=none']), digest(git(['for-each-ref']))];
-    // A tracked nested repository with changes of its own shows in the diff only as dirty, so the key cannot tell them apart.
-    for (const entry of git(['ls-files', '--stage', '-z']).toString().split('\0').filter((line) => line.startsWith('160000 '))) {
-      const path = entry.slice(entry.indexOf('\t') + 1);
-      if (existsSync(join(root, path, '.git')) && spawnSync('git', ['-C', path, '--no-optional-locks', 'status', '--porcelain'], { cwd: root, encoding: 'utf8' }).stdout !== '') throw new Error(`${path} has changes`);
-    }
     for (const name of git(['ls-files', '--others', '--exclude-standard', '-z']).toString().split('\0').filter(Boolean).sort()) {
       const stat = lstatSync(join(root, name));
       // A folder here is a nested repository, whose contents this key cannot read.

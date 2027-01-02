@@ -14,7 +14,7 @@ import { holds, patchPlan, startRepo } from './support.mjs';
 const ok = (result) => assert.equal(result.status, 0, `${result.stdout}${result.stderr}`);
 const state = (plan, number) => JSON.parse(readFileSync(join(plan, 'patch', `${number}.state`), 'utf8'));
 const UNTRACKED_BACK = /files written back that the index no longer tracks[^\n]*:\n {2}old\.js\n/;
-const WRITTEN_BACK = (path) => new RegExp(`files written back that the index no longer tracks, as after git rm or git mv during the fragment[^\\n]*git add -- <file>[^\\n]*:\\n {2}${path}\\n`);
+const WRITTEN_BACK = (path) => new RegExp(`files written back that the index no longer tracks, as after git rm or git mv during the fragment[^\\n]*git --literal-pathspecs add -- <file>[^\\n]*:\\n {2}${path}\\n`);
 const OUT_OF_INDEX = (path) => new RegExp(`the index no longer tracks these files of its before snapshot, which stay on disk[^\\n]*:\\n {2}${path}`);
 const CREATED = (path) => new RegExp(`files created since its before record[^\\n]*:\\n {2}${path}\\n`);
 
@@ -112,7 +112,7 @@ test('prompt-plan moves: restore lists staged files held untracked by name apart
   const restore = patch('record', '01', 'restore');
   ok(restore);
   assert.equal(readFileSync(join(repo.dir, 'kept.txt'), 'utf8'), 'before\n');
-  assert.match(restore.stdout, /files staged since its before record inside a folder it held untracked whole[^\n]*unstage with git rm --cached -- <file> those it staged:\n {2}dist\/new\.js\n/);
+  assert.match(restore.stdout, /files staged since its before record inside a folder it held untracked whole[^\n]*unstage with git --literal-pathspecs rm --cached -- <file> those it staged:\n {2}dist\/new\.js\n/);
   assert.match(restore.stdout, /files staged since its before record that the working tree held untracked by that name then[^\n]*put back by hand any the fragment changed:\n {2}notes\.txt\n/);
   assert.deepEqual(['dist/new.js', 'notes.txt'].map((path) => readFileSync(join(repo.dir, path), 'utf8')), ['new\n', 'mine\n']);
 });

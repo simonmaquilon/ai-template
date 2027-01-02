@@ -45,7 +45,7 @@ function kept(repo, title) {
   restored(result, repo);
   unchanged(repo, was);
   assert.match(repo.git('status', '--porcelain', '--', 'ro').stdout, /^A  "ro\/[^\n]*\n$/);
-  assert.match(result.stdout, new RegExp(`${title}[^\\n]*\\n(?:  .*\\n)*?  "?ro/`));
+  assert.match(result.stdout, new RegExp(`${title}[^\\n]*\\n(?:  .*\\n)*?  (?:\\$')?ro/`));
 }
 
 const KINDS = {

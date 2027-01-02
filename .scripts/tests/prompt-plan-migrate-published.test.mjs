@@ -10,8 +10,10 @@ import { ALL, BUNDLE, setup, show } from './prompt-plan-migrate-fixture.mjs';
 
 // 25.0.2, the last release before record.mjs changed, with the helpers every release since 9.1.1 shipped.
 const V25_0_2 = '78d6406';
-// Release tags without which a clone cannot tell which helpers were published: one per distinct set up to 25.0.2.
-const BASELINE = ['6.2.0', '7.0.0', '7.0.1', '7.0.2', '9.1.1', '25.0.2'];
+// Release tags without which a clone cannot tell which helpers were published: one per distinct set up to 25.0.3.
+const BASELINE = ['6.2.0', '7.0.0', '7.0.1', '7.0.2', '9.1.1', '25.0.2', '25.0.3'];
+// Each release with the helper the plan customizes and one the current version also changes, which a refusal leaves as is.
+const ACTIVE = [['25.0.2', V25_0_2, 'record.mjs', 'apply.mjs'], ['25.0.3', 'c44b2bb', 'common.mjs', 'record.mjs']];
 
 const assertBundled = (plan) => {
   for (const [path, bundled] of Object.entries(ALL)) {
@@ -24,31 +26,33 @@ const git = (...args) => {
   return result.stdout.split(/\r?\n/).filter(Boolean);
 };
 
-test('migrate an active plan of 25.0.2 with its recorded patch, and refuse its record.mjs customized', (t) => {
-  const fixture = setup(t, { commit: V25_0_2, helpers: ALL });
-  if (!fixture) return;
-  const { repo, plan, cli, migrate } = fixture;
-  assert.equal(cli('record', '01', 'before').status, 0);
-  repo.write('kept.txt', 'after\n');
-  assert.equal(cli('record', '01', 'after').status, 0);
-  const published = show(V25_0_2, 'record.mjs');
-  writeFileSync(join(plan, 'patch', 'record.mjs'), `${published}// customized\n`);
-  const custom = migrate();
-  assert.notEqual(custom.status, 0);
-  assert.match(custom.stderr, /customized.*patch\/record\.mjs/i);
-  assert.equal(readFileSync(join(plan, 'patch', 'apply.mjs'), 'utf8'), show(V25_0_2, 'apply.mjs'), 'no helper replaced');
-  writeFileSync(join(plan, 'patch', 'record.mjs'), published);
-  const historical = ['patch/01.patch', 'patch/01.state', 'review/times.log'].map((file) => [file, readFileSync(join(plan, file))]);
-  const result = migrate();
-  assert.equal(result.status, 0, result.stderr);
-  assertBundled(plan);
-  for (const [file, bytes] of historical) assert.deepEqual(readFileSync(join(plan, file)), bytes, file);
-  assert.equal(cli('revert', '01').status, 0);
-  assert.equal(readFileSync(join(repo.dir, 'kept.txt'), 'utf8'), 'before\n');
-  assert.equal(cli('apply', '01').status, 0);
-  assert.equal(readFileSync(join(repo.dir, 'kept.txt'), 'utf8'), 'after\n');
-  assert.equal(migrate().status, 0);
-});
+for (const [version, release, customized, untouched] of ACTIVE) {
+  test(`migrate an active plan of ${version} with its recorded patch, and refuse its ${customized} customized`, (t) => {
+    const fixture = setup(t, { commit: release, helpers: ALL });
+    if (!fixture) return;
+    const { repo, plan, cli, migrate } = fixture;
+    assert.equal(cli('record', '01', 'before').status, 0);
+    repo.write('kept.txt', 'after\n');
+    assert.equal(cli('record', '01', 'after').status, 0);
+    const published = show(release, customized);
+    writeFileSync(join(plan, 'patch', customized), `${published}// customized\n`);
+    const custom = migrate();
+    assert.notEqual(custom.status, 0);
+    assert.match(custom.stderr, new RegExp(`customized.*patch/${customized.replace('.', '\\.')}`, 'i'));
+    assert.equal(readFileSync(join(plan, 'patch', untouched), 'utf8'), show(release, untouched), 'no helper replaced');
+    writeFileSync(join(plan, 'patch', customized), published);
+    const historical = ['patch/01.patch', 'patch/01.state', 'review/times.log'].map((file) => [file, readFileSync(join(plan, file))]);
+    const result = migrate();
+    assert.equal(result.status, 0, result.stderr);
+    assertBundled(plan);
+    for (const [file, bytes] of historical) assert.deepEqual(readFileSync(join(plan, file)), bytes, file);
+    assert.equal(cli('revert', '01').status, 0);
+    assert.equal(readFileSync(join(repo.dir, 'kept.txt'), 'utf8'), 'before\n');
+    assert.equal(cli('apply', '01').status, 0);
+    assert.equal(readFileSync(join(repo.dir, 'kept.txt'), 'utf8'), 'after\n');
+    assert.equal(migrate().status, 0);
+  });
+}
 
 test('migrate a 7.0.1 plan that the migrator of 25.0.2 had already upgraded', (t) => {
   const fixture = setup(t, { commit: 'cc1d024', helpers: ALL });

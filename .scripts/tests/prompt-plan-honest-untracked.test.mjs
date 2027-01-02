@@ -45,8 +45,8 @@ function refusedNew(t, held, added) {
 // Neither --include nor --leave can take a name that is no UTF-8, so the refusal says what can be done with such a file.
 test('prompt-plan honest untracked: record after refuses a new file of no UTF-8 name and names git add as a way out', { skip: linux }, (t) => {
   const said = refusedNew(t, 'n\xe8.txt', 'n\xe9.txt');
-  assert.match(said, /\n {2}n\ufffd\.txt\n/);
-  assert.match(said, /\bgit add\b/);
+  assert.match(said, /\n {2}\$'n\\xe9\.txt'\n/);
+  assert.match(said, /\bgit --literal-pathspecs add -- <file>/);
 });
 test('prompt-plan honest untracked: record after refuses a new file of a UTF-8 name in the words it had', (t) => {
   assert.equal(refusedNew(t, 'n\xc3\xa8.txt', 'n\xc3\xa9.txt'), 'Fragment 01 has untracked files that version control does not ignore and the before record did not hold; '

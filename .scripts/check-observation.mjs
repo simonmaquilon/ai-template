@@ -34,11 +34,15 @@ function globRegExp(glob) {
 }
 
 // Paths that differ from HEAD (a rename as a deletion and an addition), or every indexed file before a first commit,
-// plus untracked files, which .gitignore leaves out.
+// plus untracked files, which .gitignore leaves out, and every submodule whose repository is on disk: whether one has
+// changes git tells only by running git status there, which can start the programs its own configuration names, so its
+// folder's time alone counts. One that is not, as where a sparse checkout leaves it out, counts only if the diff holds it.
 function changedPaths() {
-  const diff = git(['diff', '--name-only', '--no-renames', '-z', 'HEAD']) ?? git(['ls-files', '-z']) ?? '';
+  const diff = git(['diff', '--name-only', '--no-renames', '--ignore-submodules=dirty', '-z', 'HEAD']) ?? git(['ls-files', '-z']) ?? '';
   const untracked = git(['ls-files', '--others', '--exclude-standard', '-z']) ?? '';
-  return [...new Set(`${diff}\0${untracked}`.split('\0').filter(Boolean))];
+  const submodules = (git(['ls-files', '--stage', '-z']) ?? '').split('\0').filter((entry) => entry.startsWith('160000 '))
+    .map((entry) => entry.slice(entry.indexOf('\t') + 1)).filter((path) => existsSync(join(path, '.git')));
+  return [...new Set([...`${diff}\0${untracked}`.split('\0').filter(Boolean), ...submodules])];
 }
 
 const mtime = (path) => statSync(path, { throwIfNoEntry: false })?.mtimeMs ?? null;

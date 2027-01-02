@@ -45,10 +45,11 @@ function touchedPaths(toolInput) {
 
 // Files changed against the base revision, as [path, previous path] pairs
 // relative to the repository root; when git cannot resolve that revision, as
-// before a first commit, every indexed file is new.
+// before a first commit, every indexed file is new. Submodules hold no file of
+// this repository, and git would run their own configured programs to look.
 function changedPaths() {
   const paths = [];
-  const diff = git(['diff', '--name-status', '-M', '-z', revision]);
+  const diff = git(['diff', '--name-status', '--ignore-submodules=dirty', '-M', '-z', revision]);
   const fields = (diff ?? git(['ls-files', '-z']) ?? '').split('\0').filter(Boolean);
   for (let i = 0; i < fields.length; ) {
     if (diff === null) {

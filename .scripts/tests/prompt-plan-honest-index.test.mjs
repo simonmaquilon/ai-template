@@ -8,7 +8,7 @@ import test from 'node:test';
 import { patchPlan, startRepo } from './support.mjs';
 import { linux, noStack, ok, raw, tree } from './prompt-plan-written-types-fixture.mjs';
 
-const OUT_OF_INDEX = /the index no longer tracks these files of its before snapshot, which stay on disk[^\n]*:\n {2}s[^\n]*c\.log/;
+const OUT_OF_INDEX = /the index no longer tracks these files of its before snapshot, which stay on disk[^\n]*:\n {2}(?:\$')?s[^\n]*c\.log/;
 
 for (const [kind, name, skip] of [['UTF-8', 's\xc3\xa9c.log', false], ['no UTF-8', 's\xe9c.log', linux]]) {
   test(`prompt-plan honest index: record after refuses an ignored file that left the index and stays on disk, name ${kind}`, { skip }, (t) => {

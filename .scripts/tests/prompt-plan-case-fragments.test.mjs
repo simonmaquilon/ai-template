@@ -16,7 +16,7 @@ const CANNOT_RECORD = /a rename that only changes case, of a file or of a folder
 // within the fragment, and, said once for every pair of either kind, about reporting it; the \u26a0\ufe0f is the report
 // marker, escaped because it holds an invisible variation selector.
 const SPELL_AS_RECORDED = /write the file under the spelling the earlier fragment recorded, or leave the rename until after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then/;
-const UNDO_FIRST = /undo the rename by moving the file back to the old spelling, for example with git mv, record again, and make the rename after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then/;
+const UNDO_FIRST = /undo the rename by moving the file back to the old spelling, for example with git --literal-pathspecs mv -- <new spelling> <old spelling>, record again, and make the rename after closing, once no fragment remains to run, by the user or through a commit the prompt authorizes then/;
 const REPORT_PAIRS = /Report every pair above as \u26a0\ufe0f outside every patch\./;
 
 function ignoresCase(dir) {

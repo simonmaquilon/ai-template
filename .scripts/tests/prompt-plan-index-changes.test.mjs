@@ -21,7 +21,7 @@ function setUp(t, files, numbers = ['01']) {
   return { repo, plan, patch, state, read, patchText };
 }
 
-const OUT_OF_INDEX = /the index no longer tracks these files of [^\n]*, which stay on disk, and no patch can carry taking a file out of the index; track each again with git add -- <file>, with -f for an ignored one[^\n]*:\n {2}b\.txt/;
+const OUT_OF_INDEX = /the index no longer tracks these files of [^\n]*, which stay on disk, and no patch can carry taking a file out of the index; track each again with git --literal-pathspecs add -- <file>, with -f for an ignored one[^\n]*:\n {2}b\.txt/;
 const refused = (result, pattern) => {
   assert.equal(result.status, 1, `${result.stdout}${result.stderr}`);
   assert.match(result.stderr, pattern);

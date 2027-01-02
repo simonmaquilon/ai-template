@@ -1,8 +1,8 @@
 // Fingerprints the project and plan inputs without running check scripts or git diff drivers.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { closeSync, constants, fstatSync, lstatSync, openSync, readdirSync, readlinkSync, readSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // The hook pins evidence directories below the template repository. The portable copy has no template dependencies.
@@ -126,15 +126,24 @@ export function localNames(root, path) {
 
 // What git prints, as a string of one character per byte, since two names that are no UTF-8 can read alike as text. asText
 // gives it as text, and asKey as the evidence holds it: that text or, where it is no UTF-8, its bytes after a NUL, which
-// starts nothing git prints here.
-const git = (cwd, args, optional = false) => {
-  const result = spawnSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
-    cwd, maxBuffer: 1024 ** 3, timeout: 30000,
+// starts nothing git prints here. In a nested repository git follows that repository's own configuration, which can name
+// programs, and the stop hook runs this unasked, so nothing there may start one: git fetches no object the repository lacks,
+// by GIT_NO_LAZY_FETCH, and a git that does not know it has neither a bundle nor a transport to fetch with, since the one
+// protocol it may use is a name made up for this process. No fixed one would do, not even an empty one, since that
+// configuration can name a remote's protocol and the alias that serves it. -C, unlike cwd, keeps Windows from looking for
+// git in that folder. What such an object would have told is then missing, which is an error.
+const PROTOCOL = randomUUID();
+const git = (folder, args, { optional = false, nested = false, input } = {}) => {
+  const result = spawnSync('git', ['-C', folder, '--no-optional-locks', '-c', 'core.fsmonitor=false', ...(nested ? ['-c', 'fetch.bundleURI='] : []), ...args], {
+    env: nested ? { ...process.env, GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: PROTOCOL, LC_ALL: 'C' } : process.env,
+    input, maxBuffer: 1024 ** 3, timeout: 30000,
   });
   if (optional && result.status === 1) return '';
+  if (nested && /^(?:error: Could not read |fatal: (?:could not fetch \w+ from promisor remote|transport '.*' not allowed$))/m.test(result.stderr)) throw new Error(LACKING);
   if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${(result.error?.message ?? result.stderr.toString()).trim()}`);
   return result.stdout.toString('latin1');
 };
+const LACKING = 'this nested repository lacks an object that reading its state needs, and git is not let fetch it, since the repository\'s own configuration can name programs that a fetch starts; where you trust it, run git ls-files --stage --others --exclude-standard in it, which fetches them';
 const asText = (bytes) => Buffer.from(bytes, 'latin1').toString();
 const isText = (bytes) => Buffer.from(asText(bytes)).toString('latin1') === bytes;
 const asKey = (bytes) => (isText(bytes) ? asText(bytes) : `\0${bytes}`);
@@ -181,33 +190,44 @@ function fileState(file, info) {
   }
 }
 
-function indexedPaths(root) {
+function indexedPaths(root, nested) {
   const entries = new Map();
-  for (const line of git(root, ['ls-files', '--stage', '-z']).split('\0').filter(Boolean)) {
+  for (const line of git(root, ['ls-files', '--stage', '-z'], { nested }).split('\0').filter(Boolean)) {
     const tab = line.indexOf('\t');
     const name = line.slice(tab + 1);
     const values = entries.get(name) ?? [];
     values.push(line.slice(0, tab));
     entries.set(name, values);
   }
-  for (const line of git(root, ['ls-files', '-v', '-z']).split('\0').filter(Boolean)) entries.get(line.slice(2)).push(line.slice(0, 1));
-  for (const name of git(root, ['ls-files', '--others', '--exclude-standard', '-z']).split('\0').filter(Boolean)) {
+  for (const line of git(root, ['ls-files', '-v', '-z'], { nested }).split('\0').filter(Boolean)) entries.get(line.slice(2)).push(line.slice(0, 1));
+  // Where a sparse checkout leaves off the disk the .gitignore of a folder that stands there, git reads the index's, and
+  // says nothing when it lacks it.
+  const ignores = !nested ? [] : [...entries].filter(([name, [, flag]]) => /^S$/i.test(flag) && /(?:^|\/)\.gitignore$/.test(name)
+    && !projectEntry(root, name) && (name === '.gitignore' || projectEntry(root, dirname(name)))).map(([, [entry]]) => entry.split(' ')[1]);
+  if (ignores.length && / missing$/m.test(git(root, ['cat-file', '--batch-check'], { nested, input: ignores.join('\n') }))) throw new Error(LACKING);
+  for (const name of git(root, ['ls-files', '--others', '--exclude-standard', '-z'], { nested }).split('\0').filter(Boolean)) {
     if (!entries.has(name)) entries.set(name, []);
   }
   return entries;
 }
 
+// Whether a nested repository has changes of its own. git status would run the program that a filter attribute names on the
+// files it compares, so where a file has one the answer is yes, without asking it.
+const changed = (root) => git(root, ['check-attr', '--stdin', '-z', '-a'], { nested: true, input: Buffer.from(git(root, ['ls-files', '-z'], { nested: true }), 'latin1') })
+  .split('\0').some((field, i) => i % 3 === 1 && field === 'filter')
+  || git(root, ['status', '--porcelain', '--untracked-files=all', '--ignore-submodules=dirty'], { nested: true }) !== '';
+
 // The project's state, or null where the interim cache must not reuse it; throws what keeps it from being read.
-function readProject(root, planDir, cache) {
-  const top = asText(git(root, ['rev-parse', '--show-toplevel'])).trimEnd();
+function readProject(root, planDir, cache, nested = false) {
+  const top = asText(git(root, ['rev-parse', '--show-toplevel'], { nested })).trimEnd();
   if (resolve(top) !== resolve(root)) throw new Error(`${root} is no repository of its own, and git takes it for part of ${top}`);
-  const revision = git(root, ['rev-parse', '--verify', '-q', 'HEAD'], true).trim() || null;
+  const revision = git(root, ['rev-parse', '--verify', '-q', 'HEAD'], { optional: true, nested }).trim() || null;
   // Remote-tracking refs and the stash move with a fetch or a stash that leaves the working tree as it was, so they are
   // no part of the identity; HEAD, its symbolic ref, local branches, tags and any other ref are.
-  const refs = git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)']).split('\n')
+  const refs = git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)'], { nested }).split('\n')
     .filter((line) => !line.startsWith('refs/remotes/') && !line.startsWith('refs/stash\0')).join('\n');
-  const basis = fingerprint([revision, asKey(git(root, ['symbolic-ref', '-q', 'HEAD'], true)), asKey(refs)]);
-  const names = indexedPaths(root);
+  const basis = fingerprint([revision, asKey(git(root, ['symbolic-ref', '-q', 'HEAD'], { optional: true, nested })), asKey(refs)]);
+  const names = indexedPaths(root, nested);
   const files = [];
   for (const [key, name] of [...names.keys()].map((name) => [asKey(name), name]).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (planDir && inside(planDir, join(root, asText(name)))) continue;
@@ -223,10 +243,10 @@ function readProject(root, planDir, cache) {
         working = ['submodule', null];
       } else if (entry?.info.isDirectory() && (index.length === 0 || gitlink)) {
         if (typeof entry.file !== 'string') throw new Error('git cannot be run in a nested repository under a name that is no UTF-8');
-        const nested = readProject(entry.file, planDir, cache);
+        const inner = readProject(entry.file, planDir, cache, true);
         // Interim caching keeps its existing restriction against reusing a dirty nested repository.
-        if (!nested || (cache && git(entry.file, ['status', '--porcelain', '--untracked-files=all']))) return null;
-        working = [index.length ? 'submodule' : 'repository', projectFingerprint(nested)];
+        if (!inner || (cache && changed(entry.file))) return null;
+        working = [index.length ? 'submodule' : 'repository', projectFingerprint(inner)];
       } else if (entry && (!entry.info.isDirectory() || index.length === 0)) {
         working = fileState(entry.file, entry.info);
       }

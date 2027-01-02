@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { makePlan } from './prompt-plan-cache-plan.mjs';
 import { ROOT, run } from './support.mjs';
 
-export function recorded(t, { change = true } = {}) {
+export function recorded(t, { change = true, declared = 'behavior.test.mjs' } = {}) {
   const context = makePlan(t);
   const { check, plan, repo } = context;
   const source = join(ROOT, '.agents', 'skills', 'prompt-plan', 'scripts', 'node');
@@ -14,7 +14,7 @@ export function recorded(t, { change = true } = {}) {
   mkdirSync(join(plan, 'build'));
   for (const name of ['common', 'record']) cpSync(join(source, `${name}.mjs`), join(plan, 'patch', `${name}.mjs`));
   cpSync(join(source, 'check-evidence.mjs'), join(check, 'evidence.mjs'));
-  writeFileSync(join(plan, 'build', '01-step.md'), '# 01\n<!-- test-path: behavior.test.mjs -->\n');
+  writeFileSync(join(plan, 'build', '01-step.md'), `# 01\n<!-- test-path: ${declared} -->\n`);
   const record = (...args) => run(process.execPath, [join(plan, 'patch', 'record.mjs'), '01', ...args], { cwd: repo.dir });
   const before = record('before');
   assert.equal(before.status, 0, `${before.stdout}${before.stderr}`);

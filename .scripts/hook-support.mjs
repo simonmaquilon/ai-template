@@ -11,8 +11,8 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPTS = dirname(fileURLToPath(import.meta.url));
 
-export function git(args, input) {
-  const run = spawnSync('git', args, { input, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
+export function git(args, input, env) {
+  const run = spawnSync('git', args, { input, env, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 });
   return run.status === 0 ? run.stdout : null;
 }
 
