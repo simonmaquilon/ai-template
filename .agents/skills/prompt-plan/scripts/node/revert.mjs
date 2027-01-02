@@ -13,7 +13,7 @@
 // to run while core.ignorecase is false or unset on a file system that ignores case.
 // Commits made between fragments stay in history.
 import {
-  PARTIAL, PartialWrite, changesFiles, loadState, nestedRepos, obstructed, patchFile, position, recorded, refuse, requireClosed, requireRoots,
+  BYTES, PARTIAL, PartialWrite, asText, changesFiles, loadState, nestedRepos, obstructed, patchFile, position, recorded, refuse, refuseBadPatch, requireClosed, requireRoots,
   outsideIndex, requireCaseConfig, requireVisible, requireWhole, reversed, selectFragments, writePatch,
 } from './common.mjs';
 
@@ -50,9 +50,10 @@ for (const number of numbers.slice(target, applied).reverse()) {
     writePatch(patchFile(number), back, { reverse: true });
   } catch (error) {
     if (error instanceof PartialWrite) refuse(`Fragment ${number}: git failed while writing its patch back, so ${PARTIAL}; inspect it before going on. Git's reason:`, [error.message.trim()]);
+    refuseBadPatch(error, `Fragment ${number}`, ', so it and the fragments before it stay applied');
     refuse(`Fragment ${number}: its patch does not revert from the working tree, so it and the fragments before it stay applied:`, [error.message.trim()]);
   }
   console.log(`Fragment ${number}: reverted.`);
-  const untracked = outsideIndex(Object.keys(back).filter((path) => back[path].after && !back[path].after.startsWith('160000 ')));
+  const untracked = outsideIndex(back[BYTES].filter(({ after }) => after && !after.startsWith('160000 ')).map(({ name }) => name)).map(asText);
   if (untracked.length) console.log([`Fragment ${number}: files written back that the index no longer tracks, as after git rm, git mv, or a commit, so they stay untracked; apply and revert count them by what they hold:`, ...untracked].join('\n  '));
 }

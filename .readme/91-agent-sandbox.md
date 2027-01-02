@@ -62,7 +62,7 @@ Las cachés de los gestores de paquetes viven bajo `.temp/` para no abrir escrit
 
 ### Carpetas `.cc-writes` de Claude Code
 
-Claude Code crea una carpeta vacía `.cc-writes`, dentro de una carpeta `.claude`, en cada carpeta a la que se mueve la shell de una sesión, también cuando un comando hace `cd` a una subcarpeta, y no la borra después. El sandbox protege contra escritura la de la carpeta en la que se abrió la sesión y `~/.claude/.cc-writes`. Git no muestra carpetas vacías, así que no aparecen en `git status`. El hook que borra directorios vacíos (`check-empty-dirs.mjs`, en [Hooks de agentes](92-agent-hooks.md)) las quita en cada mensaje, con la `.claude` que dejan vacía, aunque una regla de ignorado global las oculte; conserva la de la raíz y no entra en las carpetas que una regla de ignorado excluye, como `.temp/`, ni en las que no puede leer.
+Claude Code crea una carpeta vacía `.cc-writes`, dentro de una carpeta `.claude`, en cada carpeta a la que se mueve la shell de una sesión, también cuando un comando hace `cd` a una subcarpeta, y no la borra después. El sandbox protege contra escritura la de la carpeta en la que se abrió la sesión y `~/.claude/.cc-writes`. Git no muestra carpetas vacías, así que no aparecen en `git status`. El hook que borra directorios vacíos (`check-empty-dirs.mjs`, en [Hooks de agentes](92-agent-hooks.md)) las quita en cada mensaje, con la `.claude` que dejan vacía, aunque una regla de ignorado global las oculte; conserva la de la raíz y no entra en las carpetas que una regla de ignorado excluye, como `.temp/`, ni en los repositorios anidados, ni en las que no puede leer.
 
 ## Codex
 

@@ -37,6 +37,11 @@ const PRUNED = {
     for (const args of [['add', '-A'], ['commit', '-q', '--amend', '-m', 'after'], ['reflog', 'expire', '--expire=now', '--all'], ['gc', '-q', '--prune=now']]) ok(repo.git(...args));
     return [top, ...blobs];
   },
+  // A damaged pack that could hold it says nothing against a tree the patch stands in for.
+  "the record's tree, beside a pack that lost its index": ({ repo, top }) => {
+    writeFileSync(join(repo.dir, '.git', 'objects', 'pack', `pack-${'0'.repeat(40)}.pack`), 'garbage');
+    return drop(repo, [top]);
+  },
 };
 
 for (const [what, take] of Object.entries(PRUNED)) {

@@ -23,8 +23,9 @@ const RULES = [
   ['sql-interpolation', 89, 'A05', new RegExp(String.raw`\b(?:query|execute|executemany|prepare|raw)\s*\(\s*(?:\`[^\`]*\$\{|f["']|(?:"[^"]*"|'[^']*')\s*(?:%|\+|\.format\())`),
     'Check query parameterization and input ownership.'],
   ['nosql-where', 943, 'A05', /["']?\$where["']?\s*:/, 'Check whether untrusted input reaches a $where query.'],
+  // A call right after a regular expression literal, /x/.exec(body), only matches text.
   ['command-shell', 78, 'A05',
-    /\bexec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|"[^"]*"\s*\+|'[^']*'\s*\+|(?:req|request|input|payload|params|body)\b)|\bshell\s*(?::\s*true|=\s*True)\b|\bos\.(?:system|popen)\s*\(/,
+    /(?<!\/[dgimsuvy]{0,8}\.)\bexec(?:Sync)?\s*\(\s*(?:`[^`]*\$\{|"[^"]*"\s*\+|'[^']*'\s*\+|(?:req|request|input|payload|params|body)\b)|\bshell\s*(?::\s*true|=\s*True)\b|\bos\.(?:system|popen)\s*\(/,
     'Check shell input and argument-safe process APIs.'],
   ['code-eval', 95, 'A05', /(?<!\$)\beval\s*\((?!\s*\))|\bnew\s+Function\s*\(|\bset(?:Timeout|Interval)\s*\(\s*["'`]/,
     'Check whether untrusted input reaches dynamic evaluation.'],

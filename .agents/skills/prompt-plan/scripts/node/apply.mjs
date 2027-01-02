@@ -11,7 +11,7 @@
 // or as absent where no point of the sequence fits otherwise, and git apply --check refuses to write over it. It refuses
 // to run while core.ignorecase is false or unset on a file system that ignores case.
 import {
-  PARTIAL, PartialWrite, changesFiles, loadState, nestedRepos, obstructed, patchFile, position, recorded, refuse, requireClosed, requireRoots,
+  PARTIAL, PartialWrite, changesFiles, loadState, nestedRepos, obstructed, patchFile, position, recorded, refuse, refuseBadPatch, requireClosed, requireRoots,
   requireCaseConfig, requireVisible, requireWhole, selectFragments, writePatch,
 } from './common.mjs';
 
@@ -48,6 +48,7 @@ for (const number of numbers.slice(applied, target)) {
     writePatch(patchFile(number), files);
   } catch (error) {
     if (error instanceof PartialWrite) refuse(`Fragment ${number}: git failed while writing its patch, so ${PARTIAL}; inspect it before going on. Git's reason:`, [error.message.trim()]);
+    refuseBadPatch(error, `Fragment ${number}`, ', so it and the fragments after it stay unapplied');
     refuse(`Fragment ${number}: its patch does not apply to the working tree, so it and the fragments after it stay unapplied:`, [error.message.trim()]);
   }
   console.log(`Fragment ${number}: applied.`);

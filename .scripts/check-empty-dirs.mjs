@@ -6,17 +6,20 @@
 // independent project nested in this one. Directories an ignore rule matches,
 // symlinks, unreadable directories, and .git directories at any depth are not
 // walked; one git lists as ignored only because everything in it is ignored is.
+// Nor is a repository below the root, such as an initialized submodule or a linked worktree: it is not this one, and git
+// never runs in it, because its own configuration can name programs that git starts.
 // An empty .claude/.cc-writes folder Claude Code leaves below the root is removed
 // even when an ignore rule hides it, and so is the .claude it leaves empty; the one
 // at the root stays, because sessions opened there use it. A non-recursive removal
 // preserves any file added during the scan, including placeholders such as .gitkeep.
 // The ignored directories are listed once, at start, so a directory another hook creates later, such as .temp/ in a
 // fresh clone, is not in that list: before an empty directory is removed, git is asked whether a rule reaches it or
-// an ancestor, and when it cannot answer the directory stays.
+// an ancestor, and when it cannot answer the directory stays. A submodule not initialized is an empty directory too, and
+// git takes its removal for the deletion of the submodule, so it stays, and so do the directories above it.
 
 import { spawnSync } from 'node:child_process';
 import { readdirSync, rmdirSync } from 'node:fs';
-import { enterRepositoryRoot, git } from './hook-support.mjs';
+import { enterRepositoryRoot, foldName, git } from './hook-support.mjs';
 
 if (!enterRepositoryRoot()) process.exit(0);
 
@@ -71,10 +74,27 @@ const listedRuled = ruled([...ignored]);
 const removable = (dir) => dir.endsWith('/.claude/.cc-writes') || (dir.endsWith('/.claude') && removed.includes(`${dir}/.cc-writes`))
   || !ruled([dir]).has(dir);
 
+const fold = process.platform === 'linux' ? (path) => path : foldName;
+let submodules;
+
+// Whether an empty directory is a submodule in the index, or leads to one. The index is read once, when a directory
+// first needs it; when git cannot read it, every directory counts, so none is removed.
+function holdsSubmodule(dir) {
+  if (submodules === undefined) {
+    const entries = git(['-c', 'core.fsmonitor=false', 'ls-files', '--stage', '-z'])?.split('\0').filter((entry) => entry.startsWith('160000 '));
+    submodules = entries?.map((entry) => fold(`${entry.slice(entry.indexOf('\t') + 1)}/`)) ?? null;
+  }
+  return submodules === null || submodules.some((path) => path.startsWith(fold(`${dir}/`)));
+}
+
+// Whether the entries of a directory make it a repository: a .git of any kind, a file, a link, or a damaged one too, or
+// the three that git requires of a bare one.
+const isRepository = (names) => names.includes('.git') || ['head', 'objects', 'refs'].every((name) => names.includes(name));
+
 // hidden: git lists dir as ignored only because everything in it is, so every directory inside is ignored too.
 function walk(dir, hidden) {
   const entries = list(dir);
-  if (!entries) return;
+  if (!entries || (dir && isRepository(entries.map((entry) => entry.name.toLowerCase())))) return;
   const dirs = entries.filter((entry) => entry.isDirectory() && entry.name !== '.git').map((entry) => (dir ? `${dir}/${entry.name}` : entry.name));
   const matched = hidden ? ruled(dirs) : listedRuled;
   for (const path of dirs) {
@@ -83,7 +103,7 @@ function walk(dir, hidden) {
     else if (!matched.has(path)) walk(path, true);
     else clean(path);
   }
-  if (dir && list(dir)?.length === 0 && (hidden || removable(dir))) remove(dir);
+  if (dir && list(dir)?.length === 0 && !holdsSubmodule(dir) && (hidden || removable(dir))) remove(dir);
 }
 walk('', false);
 

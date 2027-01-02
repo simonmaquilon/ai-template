@@ -16,7 +16,8 @@ const CASES = [
   ['CWE-943 nosql-where', 'A05:2025 Injection', ['db.users.find({ $where: filter });'], ['db.users.find({ name });']],
   ['CWE-78 command-shell', 'A05:2025 Injection',
     ['exec(`convert ${file}`);', 'exec("convert " + file);', 'subprocess.run(cmd, shell=True)', 'os.system(cmd)',
-      'spawn(cmd, { shell: true });'],
+      'spawn(cmd, { shell: true });', 'exec(body);', 'execSync(input);', 'child_process.exec(body);', 'cp.exec(req.body.cmd);',
+      '/^a$/.exec(body); exec(body);'],
     ["execFile('convert', [file]);", "subprocess.run(['ls', path])"]],
   ['CWE-95 code-eval', 'A05:2025 Injection', ['eval(input);', 'new Function(body);', "setTimeout('run()', 10);"],
     ['setTimeout(run, 10);', 'ast.literal_eval(text)', 'model.eval()', "await page.$eval('h1', (el) => el.textContent);"]],
@@ -90,6 +91,12 @@ for (const [id, category, unsafe, safe] of CASES) {
     for (const line of safe) assert.deepEqual(ids(line), [], line);
   });
 }
+
+test('security rules: exec on a regular expression literal is no command execution', () => {
+  const lines = ['/^a$/.exec(body);', 'const os = /^ {8}os: \\[([^\\]]*)\\]$/m.exec(body)?.[1];', '/a/g.exec(input);',
+    '/a/dgimsuy.exec(payload);', '/a/v.exec(params);', '/a/.exec(`${name}`);'];
+  assert.deepEqual(lines.filter((line) => ids(line).length > 0), []);
+});
 
 test('security rules: comments are skipped, and only the given lines are read', () => {
   assert.deepEqual(ids('// eval(input)\n# os.system(cmd)\n/* eval(x) */\n * eval(x)\n<!-- eval(x) -->'), []);

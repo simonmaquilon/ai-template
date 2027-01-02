@@ -1,12 +1,14 @@
-// Upgrade a selected plan of 6.2.0, 7.0.0, or 7.0.1 after its writers have stopped. An interrupted copy can be retried
-// because each file must match either a known original or the complete replacement before any copy begins.
+// Upgrade a selected plan that holds the helpers of any version since 6.2.0 after its writers have stopped.
+// An interrupted copy can be retried because each file must match either a known original or the complete
+// replacement before any copy begins.
 import { createHash, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
-// Each helper by its bundled name and the SHA-256 of the copies 6.2.0, 7.0.0, and 7.0.1 gave a plan, oldest first: a
-// version that left a helper as the one before has no hash of its own, and 6.2.0 has none where it lacked the helper.
+// Each helper by its bundled name and the SHA-256 of the copies that versions since 6.2.0 gave a plan, oldest first,
+// where the current one may be missing, since a helper equal to it needs no hash: a version that left a helper as the one
+// before has no hash of its own, and 6.2.0 has none where it lacked the helper.
 const KNOWN = {
   'check/all.mjs': ['check-all.mjs', ['00dad88d9430516c87502e54203186abeeb20df599b9038e7dd38c54daee5330', '05f6229d8ad66beba52545fb5add8753e2cc57acaba356e464a0625e5dae8371', '78097df2fbac31ed3d919b20f057be103444d4bc61f1f4f2267bf2eaf167cbc4']],
   'check/evidence.mjs': ['check-evidence.mjs', ['24faf4111306de56e84c240461665fa4ff2f797bf924c6c2549032ac5eaf1836', '90b8160561a304aef6d76298aa6db6e4b0219ed72e4dda9f94cf56de91d5b486', '5426f9a50ddddd73d9781924f572a37cc60b0b7dbfbe804d14d66bb53455a23e']],
@@ -14,10 +16,10 @@ const KNOWN = {
   'check/time.mjs': ['check-time.mjs', ['74ce3e8b7f919abb36358c5ff1da65326b8acd36bf5ac9d2d3213ce3518e2996', 'e98352dca8d338623835006f19f70d2fb5d70ff6460cc035043d7fc4cfc8cfbd']],
   'patch/apply.mjs': ['apply.mjs', ['a46fa1fd533414f5931c2769ed1ecf2e9efe3ac57f3ece31661ec0e7cf5d6e66']],
   'patch/common.mjs': ['common.mjs', ['577a3ea24b3b38f9257cb6e9a1bcd490c3df5911f52ab118d8aac20dfd08570f', '2209d482b47c02c6014ba8adb2fa2a642aa5cc0fb34c0f4db38e70469be9a198']],
-  'patch/record.mjs': ['record.mjs', ['c75ed8b21d87c0593d37c6ff7ce6b9b0fd863f05ad78b41cd956bcbcf1452673', '1fb0c849d29b44332356b5125e9e181616af53a23240bab418a91fd2fa658974', '54e177d60dfb76616186cd9c9b267e733ed1bf024ea3ee6985e6ded1f2f87bbf']],
+  'patch/record.mjs': ['record.mjs', ['c75ed8b21d87c0593d37c6ff7ce6b9b0fd863f05ad78b41cd956bcbcf1452673', '1fb0c849d29b44332356b5125e9e181616af53a23240bab418a91fd2fa658974', '54e177d60dfb76616186cd9c9b267e733ed1bf024ea3ee6985e6ded1f2f87bbf', 'c44d3ea01a99fec08c5ebdb2240f419fb826a3fb945627d0f5b7e4d54c20af6e']],
   'patch/revert.mjs': ['revert.mjs', ['416426fc23b0532ffbf0f4fadb0356ad313fc5a241105781968d17c95500423c']],
   'check/report.mjs': ['check-report.mjs', ['709c3fff1a58a5e7f70a9595852e55d7509974489fc82501ef9efa991ad67c47']],
-  'check/state.mjs': ['check-state.mjs', ['04a3b7a898210309a3bd69613b0a81c6821d54c476f787166b1112bab8987d8d', '3c1280dd6ea944cab0e7379f8c2f69d119ac6b9d3b36a22b7060f3e0455bd7af']],
+  'check/state.mjs': ['check-state.mjs', ['04a3b7a898210309a3bd69613b0a81c6821d54c476f787166b1112bab8987d8d', '3c1280dd6ea944cab0e7379f8c2f69d119ac6b9d3b36a22b7060f3e0455bd7af', '779e846cbabce7485bcc5f1a7e20c4ee623a70ae9d6e58fedf50e64746123f99']],
   'check/validation.mjs': ['check-validation.mjs', ['e66af95e7588bc0da7e0b0eaf53626c8534fbdc572ee04df11ff17f4c584f670']],
 };
 // The helpers 6.2.0 did not have, which a plan of that version may lack.

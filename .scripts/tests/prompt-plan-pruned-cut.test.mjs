@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { patchPlan, startRepo } from './support.mjs';
 import { prune, unreadable } from './prompt-plan-pruned-fixture.mjs';
-import { linux, noStack, ok, raw, tree } from './prompt-plan-written-types-fixture.mjs';
+import { linux, noStack, ok, raw, remove, tree } from './prompt-plan-written-types-fixture.mjs';
 
 // The index keeps both names as the record has them after the fragment.
 function twins(t) {
@@ -50,6 +50,57 @@ for (const script of ['revert', 'apply']) {
       assert.deepEqual(state(made.repo), held);
     });
   }
+}
+
+const cut = ({ file }) => {
+  const text = readFileSync(file, 'latin1');
+  writeFileSync(file, text.slice(0, text.lastIndexOf('diff --git ')), 'latin1');
+};
+// A refusal that blames fragment 01's patch, calls nothing done, and writes nothing.
+function lostEnd(made, script) {
+  const held = state(made.repo);
+  const result = made.patch(script, '01');
+  assert.deepEqual(state(made.repo), held, `${result.stdout}${result.stderr}`);
+  assert.doesNotMatch(result.stdout, /already (?:applied|reverted)/);
+  assert.equal(result.status, 1, `${result.stdout}${result.stderr}`);
+  noStack(result);
+  assert.match(result.stderr, /^Fragment 01: its patch [^\n]*\b(?:damaged|incomplete|missing|corrupt|cannot be read)\b/);
+}
+
+// One of the names goes by hand: the one the cut patch keeps holds the same, and must not pass for the whole fragment.
+// Without both trees the index, which keeps both names, is what tells that the patch was cut.
+for (const [script, gone] of [['apply', 'n\xe9.txt'], ['revert', 'n\xe8.txt']]) {
+  for (const [what, sides] of Object.entries(PRUNED)) {
+    test(`prompt-plan pruned cut: ${script} refuses a patch cut between two names that read alike, without ${what} and with one of them deleted`, { skip: linux }, (t) => {
+      const made = twins(t);
+      prune(made, sides);
+      cut(made);
+      remove(made.repo, gone);
+      lostEnd(made, script);
+    });
+  }
+}
+
+// A rename between two names that read alike: NN.state's entry is about the new one, which the cut patch lost, and the old
+// one's part, which changes otherwise, must not stand in for it. Without both trees the index could still tell the new name,
+// so it then holds neither.
+for (const [what, sides] of Object.entries(PRUNED)) {
+  test(`prompt-plan pruned cut: revert refuses a patch that lost the new name of a rename between names that read alike, without ${what}`, { skip: linux }, (t) => {
+    const repo = startRepo(t);
+    writeFileSync(raw(repo, 'n\xe8.txt'), 'held\n');
+    for (const args of [['add', '-A'], ['commit', '-q', '-m', 'held']]) ok(repo.git(...args));
+    const { plan, patch } = patchPlan(repo, ['01']);
+    ok(patch('record', '01', 'before'));
+    remove(repo, 'n\xe8.txt');
+    writeFileSync(raw(repo, 'n\xe9.txt'), 'added\n');
+    ok(repo.git('add', '-A', '--', 'n*'));
+    ok(patch('record', '01', 'after'));
+    if (sides.length > 1) ok(repo.git('rm', '--cached', '-q', '--', 'n*'));
+    const made = { repo, plan, patch, file: join(plan, 'patch', '01.patch') };
+    prune(made, sides);
+    cut(made);
+    lostEnd(made, 'revert');
+  });
 }
 
 // Without both trees the patch is what says which files the record's names are, so losing it must be told as such.

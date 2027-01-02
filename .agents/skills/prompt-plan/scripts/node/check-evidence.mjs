@@ -10,7 +10,7 @@ import { basename } from 'node:path';
 const RED_USAGE = 'Usage: node check/evidence.mjs NN red [--test-path <path> ...] --expect <failure text> [--expect <failure text> ...] -- <command> <args>';
 
 async function verifyRed(number, flags) {
-  const { BEFORE_LIMIT, captureProject, captureState, declaredTestPaths, hashBytes, localEntry, NUMBER, pathParts, projectFingerprint, readLocal } = await import('./state.mjs');
+  const { BEFORE_LIMIT, captureProject, captureState, declaredTestPaths, hashBytes, inputProblem, localEntry, NUMBER, pathParts, projectFingerprint, readLocal } = await import('./state.mjs');
   const { writeAtomic } = await import('./report.mjs');
   const delimiter = flags.indexOf('--');
   if (!NUMBER.test(number) || delimiter < 0 || delimiter % 2 || !flags[delimiter + 1]) throw new Error(RED_USAGE);
@@ -35,6 +35,8 @@ async function verifyRed(number, flags) {
   const recordedProject = JSON.parse(recorded[2]);
   if (JSON.stringify(declared) !== JSON.stringify(recordedProject?.testPaths)) throw new Error('The test path declarations changed since record before.');
   const current = captureProject(root, planDir);
+  const why = () => inputProblem(planDir, root) ?? 'it changed while it was read';
+  if (!current) throw new Error(`Could not fingerprint the project: ${why()}`);
   const prepared = projectFingerprint(current, testPaths);
   if (!prepared || prepared !== projectFingerprint(recordedProject, testPaths)) {
     throw new Error('The project differs from the before state outside the declared test paths.');
@@ -43,7 +45,7 @@ async function verifyRed(number, flags) {
     if (!current.files.some(([path]) => path === name) || !localEntry(root, name)?.info.isFile()) throw new Error('Every declared test must be a tracked or non-ignored regular file.');
   }
   const before = captureState(root, planDir);
-  if (!before || projectFingerprint(captureProject(root, planDir)) !== projectFingerprint(current)) throw new Error('Could not fingerprint the prepared tests-before state.');
+  if (!before || projectFingerprint(captureProject(root, planDir)) !== projectFingerprint(current)) throw new Error(`Could not fingerprint the prepared tests-before state: ${why()}`);
   const [command, ...args] = flags.slice(delimiter + 1);
   const result = captureCommand(command, args);
   const after = captureState(root, planDir);

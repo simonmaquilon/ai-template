@@ -93,7 +93,13 @@ function interim() {
   for (const script of readdirSync(checkDir).filter((name) => /^\d{2}-check\.mjs$/.test(name) && name.slice(0, 2) <= upTo).sort()) {
     const number = script.slice(0, 2);
     const earlier = arg !== undefined && !slow && number < upTo;
-    const key = passKey(script);
+    let key;
+    try {
+      key = passKey(script);
+    } catch (error) {
+      console.error(`The run cannot fingerprint its inputs: ${error.message}`);
+      return 1;
+    }
     const passFile = join(passDir, `${number}.json`);
     if (earlier && key) {
       let saved;
@@ -161,9 +167,6 @@ async function full() {
     }
     evidence.state.after = captureIdentity(root, planDir);
     evidence.after = evidence.state.after?.combined ?? null;
-    // A run that could not fingerprint its inputs is stale; say why when a file of check/ or build/ is over its limit.
-    const problem = !evidence.before || !evidence.after ? inputProblem?.(planDir) : null;
-    if (problem) console.error(`Final run cannot fingerprint its inputs: ${problem}`);
     const results = evidence.fragments.map((fragment) => fragment.status);
     if (!results.length) console.error('Final run has no checks to verify.');
     evidence.status = !evidence.before || evidence.after !== evidence.before ? 'stale'
@@ -172,6 +175,9 @@ async function full() {
   } catch {
     evidence.status = 'incomplete';
   }
+  // A run that could not fingerprint its inputs is stale, or incomplete where its checks cannot be listed; say why.
+  const problem = !evidence.before || !evidence.after ? inputProblem?.(planDir, root) : null;
+  if (problem) console.error(`Final run cannot fingerprint its inputs: ${problem}`);
   if (JSON.parse(readLocal(planDir, path).toString('utf8')).run !== run) {
     console.error('Another final attempt superseded this run.');
     return 1;

@@ -3,7 +3,7 @@
 // conversion would not give back.
 
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { patchPlan, startRepo } from './support.mjs';
@@ -82,4 +82,50 @@ for (const [conversion, settings] of Object.entries(KEYWORDS)) {
       assert.equal(written(), side.text);
     }
   });
+}
+
+// a.txt, with CRLF and $Id$, beside other.txt, which no attribute converts and whose two sides only the repository holds,
+// as an earlier commit had the one the fragment writes: with them pruned, every content comes from the working tree, also
+// a.txt's, whose own objects are there.
+for (const [conversion, [attributes, autocrlf]] of Object.entries(KEYWORDS)) {
+  for (const [does, edits] of [['leave', false], ['edit', true]]) {
+    test(`prompt-plan pruned CRLF: under ${conversion} apply and revert ${does} a file with CRLF and $Id$ as a checkout writes it when another file's contents are pruned`, (t) => {
+      const repo = startRepo(t, { 'a.txt': '$Id$\r\none\r\ntwo\r\n', 'other.txt': 'changed\n' });
+      repo.write('other.txt', 'one\n');
+      repo.write('.gitattributes', `${attributes}other.txt -text -ident\n`);
+      for (const args of [['config', 'core.autocrlf', autocrlf], ['add', '.gitattributes', 'other.txt'], ['commit', '-q', '-m', 'attributes']]) ok(repo.git(...args));
+      rmSync(join(repo.dir, 'a.txt'));
+      ok(repo.git('checkout', '-q', '--', 'a.txt'));
+      const names = ['a.txt', 'other.txt'];
+      const read = () => names.map((name) => readFileSync(join(repo.dir, name), 'latin1'));
+      const { plan, patch } = patchPlan(repo, ['01']);
+      const start = read();
+      ok(patch('record', '01', 'before'));
+      if (edits) {
+        repo.write('a.txt', start[0].replace('two', 'changed'));
+        ok(repo.git('add', 'a.txt'));
+      }
+      repo.write('other.txt', 'changed\n');
+      ok(patch('record', '01', 'after'));
+      const { files } = JSON.parse(readFileSync(join(plan, 'patch', '01.state'), 'utf8'));
+      assert.deepEqual(Object.keys(files), edits ? names : ['other.txt']);
+      const id = (name, side) => files[name][side].split(' ')[1];
+      // What a checkout writes on each side; a file the fragment leaves keeps what one wrote.
+      const checkout = (name, side) => {
+        const found = repo.git('cat-file', '--filters', `--path=${name}`, id(name, side));
+        ok(found);
+        return found.stdout;
+      };
+      const [old, now] = ['before', 'after'].map((side) => names.map((name, i) => (files[name] ? checkout(name, side) : start[i])));
+      for (const side of ['before', 'after']) {
+        const object = [id('other.txt', side).slice(0, 2), id('other.txt', side).slice(2)];
+        assert.ok(!existsSync(join(plan, 'patch', 'objects', ...object)), 'patch/objects holds other.txt too');
+        rmSync(join(repo.dir, '.git', 'objects', ...object));
+      }
+      for (const [script, expected] of [['revert', old], ['apply', now]]) {
+        ok(patch(script, '01'));
+        assert.deepEqual(read(), expected);
+      }
+    });
+  }
 }

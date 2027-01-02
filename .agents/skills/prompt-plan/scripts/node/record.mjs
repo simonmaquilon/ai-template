@@ -33,15 +33,16 @@
 //   out; and a file of that snapshot that stays on disk while the index no longer tracks it, which no patch can carry,
 //   until git add tracks it again or, in after, the agent deletes one the fragment removed with git rm that a build or
 //   install wrote again. after and restore also refuse a change to a file the index or the before snapshot holds in two
-//   spellings, the deletion of one included, which no patch can replay.
+//   spellings, the deletion of one included, which no patch can replay, or to one of two files of that snapshot whose
+//   names read alike as text, since the record could not say which one changed.
 import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import {
-  NAMES, PARTIAL, PartialWrite, adoptedFiles, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders,
-  loadState, nestedGit, newUntracked, obstructed, onDisk, outsideIndex, ownRepository, patchBetween, patchFile, pathKey, planPath, position, rawChanges, recorded,
-  TRACK_AGAIN, TWO_SPELLINGS, refuse, requireCaseConfig, requireIndexed, requireOneSpelling, requireRoot, requireSnapshot, requireVisible, root, selectFragments, snapshotTree, stateFile, storeEnv, untrackedBefore, untrackedFile,
+  NAMES, PARTIAL, PartialWrite, READ_ALIKE, adoptedFiles, asBytes, asListed, asText, beforeFile, caseOnlyRenames, fragments, git, gitlinks, ignoresCase, inPlan, inRealFolders, isText,
+  listing, loadState, look, nameKey, nestedGit, newUntracked, obstructed, onDisk, outsideIndex, ownRepository, patchBetween, patchFile, pathKey, planPath, position, rawChanges, readAlike, readAs, recorded,
+  TRACK_AGAIN, TWO_SPELLINGS, refuse, requireCaseConfig, requireIndexed, requireOneSpelling, requireRoot, requireSnapshot, requireVisible, root, selectFragments, shellName, snapshotTree, stateFile, storeEnv, untrackedBefore, untrackedFile,
   planDir, untrackedList, untrackedNow, writePatch,
 } from './common.mjs';
 
@@ -161,16 +162,19 @@ function trackedExclusions(tree) {
 async function beforeEvidence() {
   const helper = join(planDir, 'check', 'state.mjs');
   if (!lstatSync(helper, { throwIfNoEntry: false })) return '';
+  // Capture failure leaves both before records unwritten.
+  let why = 'check/state.mjs is no regular file in a folder of the plan';
   try {
     if (lstatSync(helper).isFile() && lstatSync(dirname(helper)).isDirectory()) {
-      const { captureProject, declaredTestPaths } = await import(pathToFileURL(helper).href);
+      const { captureProject, declaredTestPaths, inputProblem } = await import(pathToFileURL(helper).href);
       const state = captureProject(root, planDir);
       if (state) return `${JSON.stringify({ ...state, testPaths: declaredTestPaths(planDir, number) })}\n`;
+      why = inputProblem?.(planDir, root);
     }
-  } catch {
-    // Capture failure leaves both before records unwritten.
+  } catch (error) {
+    why = error.message;
   }
-  refuse(`Fragment ${number} cannot record before: project evidence could not be captured.`);
+  refuse(`Fragment ${number} cannot record before: project evidence could not be captured${why ? `: ${why}` : '.'}`);
 }
 
 // A plan that checks the fragment records it only after a passing run of that check: the newest check log in review/
@@ -214,10 +218,10 @@ async function requirePassingCheck() {
   }
   const shown = inPlan(planPath) ? `${planPath}/${script}` : join(planDir, script);
   const reason = versioned ? 'has stale or incomplete evidence, or did not pass' : 'does not pass, is not complete, or is stamped in the future';
-  // A file of check/ or build/ over its limit leaves every run stale, which the helper can name.
+  // What keeps the project or the files of check/ and build/ from being read leaves every run stale, and the helper names it.
   const usable = versioned && lstatSync(stateHelper, { throwIfNoEntry: false })?.isFile() && lstatSync(dirname(stateHelper)).isDirectory();
-  const problem = usable ? (await import(pathToFileURL(stateHelper).href)).inputProblem?.(planDir) : null;
-  const why = problem ? `its evidence inputs cannot be fingerprinted, so no check run is current: ${problem}`
+  const problem = usable ? (await import(pathToFileURL(stateHelper).href)).inputProblem?.(planDir, root) : null;
+  const why = problem ? `its evidence inputs cannot be fingerprinted, so no check run is current: ${problem.replace(/\.$/, '')}`
     : latest ? `its latest check run after the before record, ${latest.name}, ${reason}` : 'no run of its check after the before record passed';
   refuse(`Refusing to record fragment ${number}: ${why}. Run "node ${shown}" from the project root, fix what it reports, and record again.`);
 }
@@ -318,13 +322,18 @@ if (phase === 'before') {
   if (applied === null) refuse(`Fragment ${number} cannot start: these files match no recorded fragment state:`, mismatched.length ? mismatched : ['(a mix of states from different fragments)']);
   if (applied < prior.length) refuse(`Fragment ${number} cannot start until the fragments recorded before it are applied: run apply ${prior.slice(applied).join(', ')} first.`);
   const evidence = await beforeEvidence();
+  let names;
+  try {
+    names = untrackedNow();
+  } catch (error) {
+    refuse(`Fragment ${number} cannot start: git cannot list the untracked files, as when the last commit's tree is missing or cannot be read, so nothing was recorded:`, [error.message.trim()]);
+  }
   const { tree } = snapshotTree({ adopted: adoptedFiles(number) });
-  writeFileSync(untrackedFile(number), gzipSync(JSON.stringify(untrackedNow())));
+  writeFileSync(untrackedFile(number), gzipSync(JSON.stringify(names.map(asListed))));
   writeFileSync(before, `${tree}\n${root}\n${evidence}`);
   console.log(`Fragment ${number}: initial state recorded.`);
   // Files earlier fragments adopted are carried by their patches, so they are no part of this listing.
-  const adoptedKeys = new Set(adoptedFiles(number).map(pathKey));
-  report('untracked files that version control does not ignore, which no patch carries and which cannot be adopted later', newUntracked((path) => adoptedKeys.has(pathKey(path))));
+  report('untracked files that version control does not ignore, which no patch carries and which cannot be adopted later', newUntracked(untrackedBefore(adoptedFiles(number).map(asBytes))).map(asText));
 } else if (phase === 'after') {
   const { tree: from, untracked } = beforeRecord();
   await requireRedEvidence();
@@ -339,29 +348,29 @@ if (phase === 'before') {
   // every tracked and adopted one, the untracked list every other.
   const inBefore = () => {
     try {
-      return git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', from], { env: storeEnv() }).split('\0').filter(Boolean);
+      return listing(['ls-tree', '-r', '-z', '--name-only', '--full-tree', from], { env: storeEnv() }).filter(Boolean);
     } catch {
       return []; // requireSnapshot below reports a before snapshot it cannot read.
     }
   };
-  // Read once, when a check needs it.
+  // Read once, when a check needs it. Names go byte for byte here, and the ones given on the command line are text.
   let treePaths;
   const treeList = () => (treePaths = treePaths ?? inBefore());
   let treeNames;
-  const inTree = (path) => {
-    treeNames = treeNames ?? new Set(treeList().map(pathKey));
-    return treeNames.has(pathKey(path));
+  const inTree = (name) => {
+    treeNames = treeNames ?? new Set(treeList().map(nameKey));
+    return treeNames.has(nameKey(name));
   };
-  const held = include.filter((path) => inTree(path) || wasUntracked(path));
+  const held = include.filter((path) => inTree(asBytes(path)) || wasUntracked(asBytes(path)));
   if (held.length) {
     // How each name was held: by name, as the before snapshot or the untracked list spells it; by a spelling that differs
     // from the snapshot's only in case, which git does not record as a rename; or, if neither, inside a folder that the
     // list names as one.
     const composed = (path) => (process.platform === 'darwin' ? path.normalize('NFC') : path);
-    const spelled = new Set([...treeList(), ...untracked].map(composed));
+    const spelled = new Set([...treeList(), ...untracked].map((name) => composed(asText(name))));
     const listed = untrackedBefore(untracked.filter((name) => !name.endsWith('/')));
-    const byName = held.filter((path) => spelled.has(composed(path)) || (!inTree(path) && listed(path)));
-    const byCase = held.filter((path) => !byName.includes(path) && inTree(path));
+    const byName = held.filter((path) => spelled.has(composed(path)) || (!inTree(asBytes(path)) && listed(asBytes(path))));
+    const byCase = held.filter((path) => !byName.includes(path) && inTree(asBytes(path)));
     const groups = [
       ['--include names files the working tree held by that name before this fragment, which no patch carries, so leave them as they are; only a commit the prompt authorizes can start tracking one:', byName],
       [`--include names files inside a folder that ${number}.untracked lists as one name, which stands for every file in it, new ones too, so no patch can carry them:`,
@@ -375,21 +384,22 @@ if (phase === 'before') {
   // folder may hold both kinds.
   const adoptedBefore = new Set(leave.length ? adoptedFiles(number).map(pathKey) : []);
   const indexed = new Set(leave.length ? git(['ls-files', '-z', '--cached', '--', ...leave.map((path) => `:(literal)${path}`)]).split('\0').map(pathKey) : []);
-  const carried = leave.filter((path) => !onDisk(path)?.isDirectory() && (adoptedBefore.has(pathKey(path)) || (indexed.has(pathKey(path)) && !wasUntracked(path))));
+  const carried = leave.filter((path) => !onDisk(path)?.isDirectory() && (adoptedBefore.has(pathKey(path)) || (indexed.has(pathKey(path)) && !wasUntracked(asBytes(path)))));
   if (carried.length) refuse('--leave names files the index tracks or an earlier fragment adopted, whose change the patch carries; it covers only untracked files and folders:', carried);
   // Each new untracked file that version control does not ignore is adopted or left, so none slips out of the patch by
   // oversight; a file in a folder version control ignored whole then counts as held, and a left folder covers the files
-  // below it.
-  const adoptedKeys = new Set(include.map(pathKey));
-  const covered = (path) => {
-    const key = pathKey(path.replace(/\/$/, ''));
-    return adoptedKeys.has(key) || leave.some((left) => key === pathKey(left) || key.startsWith(`${pathKey(left)}/`));
-  };
-  // An earlier fragment's adopted file is in every snapshot whatever the index says, so one unstaged since is no new file.
-  const adoptedEarlier = new Set(adoptedFiles(number).map(pathKey));
-  const uncovered = newUntracked((path) => wasUntracked(path) || adoptedEarlier.has(pathKey(path))).filter((path) => !covered(path));
-  if (uncovered.length) refuse(`Fragment ${number} has untracked files that version control does not ignore and the before record did not hold; adopt each one its work needs with --include <file>, and cover the rest with --leave <path>, a file or a folder:`, uncovered);
+  // below it. An earlier fragment's adopted file is in every snapshot whatever the index says, so one unstaged since is no
+  // new file.
+  const covered = [...adoptedFiles(number), ...include, ...leave, ...leave.map((path) => `${path}/`)].map(asBytes);
+  const uncovered = newUntracked(untrackedBefore([...untracked, ...covered]));
+  const unnamed = uncovered.every(isText) ? '' : '; neither option can take a name that is no UTF-8, so stage such a file with git add where its work needs it, and otherwise rename it, or cover its folder with --leave where it lies in one';
+  if (uncovered.length) refuse(`Fragment ${number} has untracked files that version control does not ignore and the before record did not hold; adopt each one its work needs with --include <file>, and cover the rest with --leave <path>, a file or a folder${unnamed}:`, uncovered.map(asText));
   requireSnapshot(from, `Fragment ${number}'s before snapshot`);
+  // A name the list holds as text may be that of a file staged since or only read like it.
+  const unsure = untracked.filter(readAs);
+  const readsAlike = untrackedBefore(unsure);
+  const doubtful = unsure.length ? listing(['ls-files', '-z', '--cached']).filter((name) => name && readsAlike(name) && !inTree(name)) : [];
+  if (doubtful.length) refuse(`Refusing to record fragment ${number}: an earlier version of this script wrote ${number}.untracked, without the bytes of names that are no UTF-8, so nothing tells whether the working tree held these staged files untracked at the before record, which no patch may carry, or the fragment created them; rename each one it created to a UTF-8 name, and take the others out of the index with git --literal-pathspecs rm --cached -- <file>:`, doubtful.map(shellName));
   // Where the file system ignores case, git apply never renames a file or folder on disk, so a rename that only changes
   // case, such as git mv notes.md NOTES.md or git mv of each file of a folder, shows as a deletion and an addition of
   // names that are one, which apply and revert could not tell applied from reverted: it is refused before anything is
@@ -423,6 +433,8 @@ if (phase === 'before') {
   // Both entries of a file the index or the before snapshot holds in two spellings read the one file on disk, so a change
   // shows twice, and apply and revert would write the file twice over, or find it deleted under one spelling only.
   const refuseDoubled = (changes) => {
+    const alike = readAlike(changes, twoSpellings);
+    if (alike.length) refuse(`Refusing to record fragment ${number}: it changed ${READ_ALIKE}:`, alike);
     const doubled = Object.keys(changes).filter((path) => twoSpellings.has(pathKey(path)));
     if (doubled.length) refuse(`Refusing to record fragment ${number}: it changed ${TWO_SPELLINGS}:`, doubled);
   };
@@ -447,12 +459,16 @@ if (phase === 'before') {
   report('nested repositories, whose contents no patch carries, so apply and revert refuse them', gitlinks(files));
   report('nested repositories with uncommitted work of their own, which no patch carries', dirtyNested(to));
   report('renamed only in case, which git does not record on this file system, so no patch carries the new names', caseOnlyRenames(to));
-  report('files staged since its before record that the working tree held untracked then, or created inside a folder it held untracked whole, which no patch carries', staged);
+  report('files staged since its before record that the working tree held untracked then, or created inside a folder it held untracked whole, which no patch carries', staged.map(asText));
   report('foreign tracked files left outside the patch', leftTracked);
   // A folder entry stands for files never listed one by one, so only the names that are files come. The before snapshot
   // holds an adopted file, so the patch records its deletion and revert brings it back. A name under a link reads another file, one of the link's target, so it is no file of the working tree and is gone.
+  // One the list holds as text is gone where no untracked name reads like it, ignored ones included, as ls-files lists them
+  // without the last commit, whose tree may be unreadable when this record already stands.
+  const alike = unsure.length ? new Set(listing(['ls-files', '-z', '--others']).map((name) => pathKey(asText(name)))) : null;
+  const gone = (name) => (readAs(name) ? !alike.has(pathKey(name)) && !inTree(asBytes(name)) : !(inRealFolders(name, look) && look(name)) && !inTree(name));
   report('files untracked at the before record that are gone now, which no patch carries, so revert cannot bring them back',
-    untracked.filter((name) => !name.endsWith('/') && !(inRealFolders(name) && onDisk(name)) && !inTree(name)).sort());
+    untracked.filter((name) => !name.endsWith('/') && gone(name)).map((name) => (readAs(name) ? name : asText(name))).sort());
   listChanged(from);
 } else if (phase === 'restore') {
   if (existsSync(stateFile(number))) refuse(`Fragment ${number} is already recorded; use revert.mjs instead.`);
@@ -465,6 +481,8 @@ if (phase === 'before') {
   const { tree: now, added, staged } = snapshotTree({ base: initial, adopted: adoptedFiles(number), untracked, leaveNew: true, leftTracked });
   requireSnapshot(initial, `Fragment ${number}'s before snapshot`);
   const changes = rawChanges(now, initial);
+  const alike = readAlike(changes, twoSpellings);
+  if (alike.length) refuse(`Refusing to restore fragment ${number}: its way back changes ${READ_ALIKE}:`, alike);
   // Both entries of such a file read the one file on disk, so the way back would write it twice over.
   const doubled = Object.keys(changes).filter((path) => twoSpellings.has(pathKey(path)));
   if (doubled.length) refuse(`Refusing to restore fragment ${number}: its way back changes ${TWO_SPELLINGS}:`, doubled);
@@ -497,19 +515,19 @@ if (phase === 'before') {
   }
   // No restore touches an untracked or staged new file, so what the fragment wrote there stays until the agent deletes it.
   // A file the initial snapshot holds is no new one, though the index no longer tracks it once the restore wrote it back.
-  const initialPaths = git(['ls-tree', '-r', '-z', '--name-only', '--full-tree', initial], { env: storeEnv() }).split('\0').filter(Boolean);
-  const initialKeys = new Set(initialPaths.map(pathKey));
+  const initialNames = listing(['ls-tree', '-r', '-z', '--name-only', '--full-tree', initial], { env: storeEnv() }).filter(Boolean);
+  const known = untrackedBefore([...untracked, ...initialNames]);
   // No script writes the index, so the advice names the git command that undoes what the fragment staged.
   report('files created since its before record, untracked or staged, left in place; delete the ones the fragment wrote, and unstage with git rm --cached -- <file> those it staged',
-    [...newUntracked(untrackedBefore(untracked)).filter((path) => !initialKeys.has(pathKey(path))), ...added]);
-  const byName = new Set(untracked.filter((name) => !name.endsWith('/')).map(pathKey));
+    [...newUntracked(known).map(asText), ...added]);
+  const byName = untrackedBefore(untracked.filter((name) => !name.endsWith('/')));
   report('files staged since its before record inside a folder it held untracked whole, which may be new, left in place; delete the ones the fragment wrote, and unstage with git rm --cached -- <file> those it staged',
-    staged.filter((path) => !byName.has(pathKey(path))));
+    staged.filter((name) => !byName(name)).map(asText));
   report('files staged since its before record that the working tree held untracked by that name then, left as they are, since no snapshot reads them; unstage each with git rm --cached -- <file>, and put back by hand any the fragment changed',
-    staged.filter((path) => byName.has(pathKey(path))));
+    staged.filter((name) => byName(name)).map(asText));
   // A file of the initial snapshot that stood out of the index was refused before the restore, so each one here is a
   // file it wrote back where git rm or git mv had taken it out of the index and off the disk.
   report('files written back that the index no longer tracks, as after git rm or git mv during the fragment, so they stay untracked; track each again with git add -- <file>, with -f for an ignored one',
-    outsideIndex(initialPaths));
+    outsideIndex(initialNames).map(asText));
   report('foreign tracked files left as they are', leftTracked);
 }

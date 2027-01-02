@@ -5,11 +5,13 @@
 // run by path; and the recipe lines of the make targets invoked, prerequisites
 // included. Each function returns the scripts to check as { script, powershell }
 // pairs and only reads; a file or make target that seen holds as already read,
-// a file it cannot read, or one over MAX_BYTES yields nothing.
+// a file it cannot read, one over MAX_BYTES, or a program of this system that runs
+// by its path, which no shell reads (native-program.mjs), yields nothing.
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { baseName, git } from './hook-support.mjs';
+import { isNativeProgram } from './native-program.mjs';
 
 const MAX_BYTES = 1024 * 1024;
 const MAKEFILES = ['GNUmakefile', 'makefile', 'Makefile'];
@@ -21,9 +23,10 @@ const PWSH_VALUES = new Set(['-executionpolicy', '-ep', '-ex', '-workingdirector
 const quote = (arg) => `'${arg.replace(/'/g, `'\\''`)}'`;
 let builtins = null;
 
+// The bytes of a file, or null.
 function read(path) {
   try {
-    return existsSync(path) && statSync(path).isFile() && statSync(path).size <= MAX_BYTES ? readFileSync(path, 'utf8') : null;
+    return existsSync(path) && statSync(path).isFile() && statSync(path).size <= MAX_BYTES ? readFileSync(path) : null;
   } catch {
     return null;
   }
@@ -70,11 +73,14 @@ export function filePath(name, args, cwd) {
   return path ? resolve(cwd, path.replace(/\\/g, '/')) : null;
 }
 
-// The text of that file.
+// The text of that file, unless it is a program that runs by its path: that one is not marked read, since a shell may be
+// given it later. PowerShell and cmd take a file for a script by its extension, whatever it holds.
 export function fileScripts(name, args, cwd, seen) {
   const path = filePath(name, args, cwd);
-  const text = path && !repeated(seen, path) ? read(path) : null;
-  return text === null ? [] : [{ script: text, powershell: /\.ps1$/i.test(path), batch: /\.(?:bat|cmd)$/i.test(path) }];
+  const bytes = path && !seen.has(path) ? read(path) : null;
+  const [powershell, batch] = [/\.ps1$/i.test(path), /\.(?:bat|cmd)$/i.test(path)];
+  if (bytes && !['source', '.'].includes(name) && !powershell && !batch && isNativeProgram(bytes)) return [];
+  return path && !repeated(seen, path) && bytes ? [{ script: bytes.toString(), powershell, batch }] : [];
 }
 
 // The recipe lines make runs for the targets it is asked for.
@@ -90,8 +96,8 @@ export function makeScripts(args, cwd, seen) {
     else if (!args[i].startsWith('-') && !args[i].includes('=')) targets.push(args[i]);
   }
   const path = file ? resolve(dir, file) : MAKEFILES.map((name) => join(dir, name)).find((candidate) => existsSync(candidate));
-  const text = path && !repeated(seen, `${path}#${targets.join(' ')}`) ? read(path) : null;
-  if (text === null) return [];
+  const text = path && !repeated(seen, `${path}#${targets.join(' ')}`) ? read(path)?.toString() : undefined;
+  if (text === undefined) return [];
   const rules = new Map();
   const variables = new Map();
   let current = null;

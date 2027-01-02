@@ -23,9 +23,10 @@ export const fingerprint = (value) => createHash('sha256').update(JSON.stringify
 export const hashBytes = (value) => createHash('sha256').update(value).digest('hex');
 
 export function pathParts(path) {
-  if (typeof path !== 'string' || path.includes('\\') || isAbsolute(path)) throw new Error('Invalid relative path.');
+  const refused = `${path} is a path the evidence does not take: it must be relative, stay in its folder, and hold no colon or backslash`;
+  if (typeof path !== 'string' || path.includes('\\') || isAbsolute(path)) throw new Error(refused);
   const parts = path.split('/');
-  if (parts.some((part) => !part || part === '.' || part === '..' || /[:\0]/.test(part))) throw new Error('Invalid relative path.');
+  if (parts.some((part) => !part || part === '.' || part === '..' || /[:\0]/.test(part))) throw new Error(refused);
   return parts;
 }
 
@@ -35,7 +36,7 @@ const inside = (parent, file) => {
 };
 
 // Refuse a symlink at any point below the caller's trusted root.
-export function localEntry(root, path, { obstructedIsMissing = false } = {}) {
+export function localEntry(root, path) {
   let file = root;
   let info;
   const parts = pathParts(path);
@@ -43,10 +44,7 @@ export function localEntry(root, path, { obstructedIsMissing = false } = {}) {
     file = join(file, part);
     info = lstatSync(file, { throwIfNoEntry: false });
     if (!info) return null;
-    if (i < parts.length - 1 && !info.isDirectory()) {
-      if (obstructedIsMissing) return null;
-      throw new Error('Evidence path leaves its directory.');
-    }
+    if (i < parts.length - 1 && !info.isDirectory()) throw new Error('Evidence path leaves its directory.');
   }
   return { file, info };
 }
@@ -126,16 +124,43 @@ export function localNames(root, path) {
   return readFolder(root, pathParts(path), (folder) => readdirSync(folder).sort());
 }
 
+// What git prints, as a string of one character per byte, since two names that are no UTF-8 can read alike as text. asText
+// gives it as text, and asKey as the evidence holds it: that text or, where it is no UTF-8, its bytes after a NUL, which
+// starts nothing git prints here.
 const git = (cwd, args, optional = false) => {
   const result = spawnSync('git', ['--no-optional-locks', '-c', 'core.fsmonitor=false', ...args], {
     cwd, maxBuffer: 1024 ** 3, timeout: 30000,
   });
   if (optional && result.status === 1) return '';
-  if (result.status !== 0) throw new Error('Unable to read git state.');
-  const output = result.stdout.toString();
-  if (!Buffer.from(output).equals(result.stdout)) throw new Error('Unsupported git path encoding.');
-  return output;
+  if (result.status !== 0) throw new Error(`git ${args.join(' ')} failed: ${(result.error?.message ?? result.stderr.toString()).trim()}`);
+  return result.stdout.toString('latin1');
 };
+const asText = (bytes) => Buffer.from(bytes, 'latin1').toString();
+const isText = (bytes) => Buffer.from(asText(bytes)).toString('latin1') === bytes;
+const asKey = (bytes) => (isText(bytes) ? asText(bytes) : `\0${bytes}`);
+
+// What stands at a path git lists, or null where nothing does, or a link or a file stands in the place of one of its
+// folders. Git takes names that pathParts refuses for the evidence's own paths, and only one that leaves the root is
+// refused here. Windows holds no file by a name with a colon or a backslash or that is no UTF-8, nor macOS by the last.
+function projectEntry(root, name) {
+  const parts = name.split('/');
+  if (parts.some((part) => !part || part === '.' || part === '..')) throw new Error('git lists a path that leaves its folder');
+  if (sep === '\\' && (/[\\:]/.test(name) || !isText(name))) return null;
+  let file;
+  let info;
+  for (let i = 1; i <= parts.length; i += 1) {
+    const path = parts.slice(0, i).join('/');
+    file = isText(path) ? join(root, asText(path)) : Buffer.concat([Buffer.from(`${root}/`), Buffer.from(path, 'latin1')]);
+    try {
+      info = lstatSync(file, { throwIfNoEntry: false });
+    } catch (error) {
+      if (error.code !== 'EILSEQ') throw error;
+      return null;
+    }
+    if (!info || (i < parts.length && !info.isDirectory())) return null;
+  }
+  return { file, info };
+}
 
 function fileState(file, info) {
   if (info.isSymbolicLink()) return ['link', hashBytes(readlinkSync(file, { encoding: 'buffer' }))];
@@ -172,36 +197,50 @@ function indexedPaths(root) {
   return entries;
 }
 
-export function captureProject(root, planDir, { cache = false } = {}) {
-  try {
-    if (resolve(git(root, ['rev-parse', '--show-toplevel']).trimEnd()) !== resolve(root)) return null;
-    const revision = git(root, ['rev-parse', '--verify', '-q', 'HEAD'], true).trim() || null;
-    // Remote-tracking refs and the stash move with a fetch or a stash that leaves the working tree as it was, so they are
-    // no part of the identity; HEAD, its symbolic ref, local branches, tags and any other ref are.
-    const refs = git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)']).split('\n')
-      .filter((line) => !line.startsWith('refs/remotes/') && !line.startsWith('refs/stash\0')).join('\n');
-    const basis = fingerprint([revision, git(root, ['symbolic-ref', '-q', 'HEAD'], true), refs]);
-    const names = indexedPaths(root);
-    const files = [];
-    for (const name of [...names.keys()].sort()) {
-      if (planDir && inside(planDir, join(root, name))) continue;
-      const index = names.get(name);
-      const entry = localEntry(root, name.replace(/\/$/, ''), { obstructedIsMissing: true });
-      let working = null;
+// The project's state, or null where the interim cache must not reuse it; throws what keeps it from being read.
+function readProject(root, planDir, cache) {
+  const top = asText(git(root, ['rev-parse', '--show-toplevel'])).trimEnd();
+  if (resolve(top) !== resolve(root)) throw new Error(`${root} is no repository of its own, and git takes it for part of ${top}`);
+  const revision = git(root, ['rev-parse', '--verify', '-q', 'HEAD'], true).trim() || null;
+  // Remote-tracking refs and the stash move with a fetch or a stash that leaves the working tree as it was, so they are
+  // no part of the identity; HEAD, its symbolic ref, local branches, tags and any other ref are.
+  const refs = git(root, ['for-each-ref', '--format=%(refname)%00%(objectname)%00%(symref)']).split('\n')
+    .filter((line) => !line.startsWith('refs/remotes/') && !line.startsWith('refs/stash\0')).join('\n');
+  const basis = fingerprint([revision, asKey(git(root, ['symbolic-ref', '-q', 'HEAD'], true)), asKey(refs)]);
+  const names = indexedPaths(root);
+  const files = [];
+  for (const [key, name] of [...names.keys()].map((name) => [asKey(name), name]).sort(([a], [b]) => (a < b ? -1 : 1))) {
+    if (planDir && inside(planDir, join(root, asText(name)))) continue;
+    const index = names.get(name);
+    const gitlink = index.some((value) => value.startsWith('160000 '));
+    let working = null;
+    try {
+      const entry = projectEntry(root, name.replace(/\/$/, ''));
       // A folder with no index entry reaches here from ls-files --others only as an untracked nested repository, which
-      // counts by its own project fingerprint, like a tracked one, so its commits and its edits move the identity.
-      if (entry?.info.isDirectory() && (index.length === 0 || index.some((value) => value.startsWith('160000 ')))) {
-        const nested = captureProject(entry.file, planDir, { cache });
-        if (!nested) return null;
+      // counts by its own project fingerprint, like a tracked one, so its commits and its edits move the identity. A
+      // submodule that is not initialized has a folder and no repository in it, and git lists nothing of what it holds.
+      if (entry?.info.isDirectory() && gitlink && !projectEntry(root, `${name}/.git`)) {
+        working = ['submodule', null];
+      } else if (entry?.info.isDirectory() && (index.length === 0 || gitlink)) {
+        if (typeof entry.file !== 'string') throw new Error('git cannot be run in a nested repository under a name that is no UTF-8');
+        const nested = readProject(entry.file, planDir, cache);
         // Interim caching keeps its existing restriction against reusing a dirty nested repository.
-        if (cache && git(entry.file, ['status', '--porcelain', '--untracked-files=all'])) return null;
+        if (!nested || (cache && git(entry.file, ['status', '--porcelain', '--untracked-files=all']))) return null;
         working = [index.length ? 'submodule' : 'repository', projectFingerprint(nested)];
       } else if (entry && (!entry.info.isDirectory() || index.length === 0)) {
         working = fileState(entry.file, entry.info);
       }
-      files.push([name, fingerprint([index, working])]);
+    } catch (error) {
+      throw new Error(`${asText(name)}: ${error.message}`);
     }
-    return { basis, files, revision };
+    files.push([key, fingerprint([index, working])]);
+  }
+  return { basis, files, revision };
+}
+
+export function captureProject(root, planDir, { cache = false } = {}) {
+  try {
+    return readProject(root, planDir, cache);
   } catch {
     return null;
   }
@@ -247,29 +286,28 @@ export function requiredChecks(planDir) {
   return [...new Set([...scripts, ...marked, ...deleted])].sort();
 }
 
-class InputLimitError extends Error {}
-
 export function checkFiles(planDir, path = 'check') {
   return localNames(planDir, path).flatMap((name) => {
     const child = `${path}/${name}`;
     if (child === 'build/00-index.md') return [];
-    const { info } = localEntry(planDir, child);
-    if (info.isDirectory()) return checkFiles(planDir, child);
-    if (info.isFile() && info.size > METADATA_LIMIT) {
-      throw new InputLimitError(`${child} is over the 1 MiB limit (${METADATA_LIMIT} bytes) for the files of check/ and build/ that the evidence fingerprints; shrink it or keep it outside them.`);
+    const info = localEntry(planDir, child)?.info;
+    if (info?.isDirectory()) return checkFiles(planDir, child);
+    if (!info?.isFile()) throw new Error(`${child} is no regular file or folder by that name`);
+    if (info.size > METADATA_LIMIT) {
+      throw new Error(`${child} is over the 1 MiB limit (${METADATA_LIMIT} bytes) for the files of check/ and build/ that the evidence fingerprints; shrink it or keep it outside them.`);
     }
     return [[child, readLocal(planDir, child), info.mode & 0o777]];
   });
 }
 
-// Why the check inputs cannot be fingerprinted when a file is over its limit, or null: the identity itself stays null
-// for any failure, so a caller that reports stale evidence asks here for the reason it can name.
-export function inputProblem(planDir) {
+// Why the check inputs, or the project at root where given, cannot be fingerprinted, or null: the identity itself stays
+// null for any failure, so a caller that reports stale evidence asks here for the reason.
+export function inputProblem(planDir, root = null) {
   try {
-    checkFiles(planDir);
-    checkFiles(planDir, 'build');
+    if (root) readProject(root, planDir, false);
+    checkFingerprint(planDir);
   } catch (error) {
-    return error instanceof InputLimitError ? error.message : null;
+    return error.message;
   }
   return null;
 }
